@@ -113,6 +113,12 @@ main{max-width:900px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bo
       <label class="file">GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
       <button class="go" id="go" disabled>Ver previsión</button>
     </div>
+    <details class="sub" id="gset">
+      <summary>Valoraciones de Google (opcional)</summary>
+      <p>Con una clave de Google Maps la app muestra estrellas, si el bar está abierto cuando pasas y qué bocadillos recomiendan en las reseñas. La clave se guarda solo en este móvil.</p>
+      <input id="gkey" type="password" autocomplete="off" placeholder="Pega aquí tu clave de Google Maps (AIza…)">
+      <p id="gstate"></p>
+    </details>
   </section>
 
 <style>
@@ -145,7 +151,22 @@ td:first-child,th:first-child{text-align:left}
 .food .km small{display:block;color:#fff;font:600 13px Barlow,sans-serif}
 .food b{display:block;font:700 italic 18px/1.15 "Barlow Condensed",sans-serif;text-transform:uppercase}
 .food small{color:var(--mut)}
-.food a{color:var(--red);font-size:14px;font-weight:600}
+.food a{color:var(--red);font-size:14px;font-weight:600;display:inline-block;margin-top:4px}
+.food.off{opacity:.55}
+.food .rate{font-size:15px;color:#f59e0b;letter-spacing:1px;margin:1px 0}
+.food .rate span{font:700 italic 18px "Barlow Condensed",sans-serif;color:var(--ink);letter-spacing:0;margin-right:2px}
+.food .rate small{letter-spacing:0}
+.st{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;margin:3px 0}
+.st.ok{background:#16a34a22;color:#15803d}.st.ko{background:#dc262622;color:#dc2626}.st.nd{background:var(--soft);color:var(--mut)}
+.food .boc{font-size:14px;margin-top:4px}
+.food .boc b{display:inline;font:600 14px Barlow,sans-serif;text-transform:none}
+.food q{display:block;font-size:14px;font-style:italic;margin-top:4px;color:var(--ink);opacity:.85}
+.food .who{display:block;font-size:12px}
+.gattr{margin-top:8px;text-align:right}
+details.sub{margin-top:12px;background:var(--soft);border-radius:10px;padding:8px 10px}
+details.sub summary{cursor:pointer;font:700 italic 15px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.6px;color:var(--mut);min-height:28px;display:flex;align-items:center}
+details.sub input{width:100%;font:500 15px Barlow,sans-serif;padding:10px;border:1px solid var(--line);border-radius:8px;background:var(--card);color:var(--ink);margin:6px 0}
+details.sub p{font-size:13px;color:var(--mut);margin:4px 0}
 </style>
   <div id="food"></div>
 
@@ -444,11 +465,156 @@ function draw(pts, start, end) {
       <td>${p.w.temp != null ? fmtN(p.w.temp, 0) : '–'}</td><td>${p.w.rain != null ? p.w.rain + ' %' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
-// ---- sitios para almorzar (OpenStreetMap / Overpass) ----
+// ---- sitios para almorzar ----
 const TIPO = {cafe: 'Cafetería', bar: 'Bar', restaurant: 'Restaurante', fast_food: 'Comida rápida', pub: 'Bar'};
-const foodIcon = L.divIcon({className: 'fa', iconSize: [30, 30], iconAnchor: [15, 15], html:
-  `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#111418" stroke="#ffd200" stroke-width="2.5"/>
-  <path d="M10 8v6a2 2 0 0 0 4 0V8M12 8v14M19 8c-2 1-2 6 0 7v7" fill="none" stroke="#ffd200" stroke-width="1.8" stroke-linecap="round"/></svg>`});
+const foodIcon = col => L.divIcon({className: 'fa', iconSize: [30, 30], iconAnchor: [15, 15], html:
+  `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#111418" stroke="${col}" stroke-width="2.5"/>
+  <path d="M10 8v6a2 2 0 0 0 4 0V8M12 8v14M19 8c-2 1-2 6 0 7v7" fill="none" stroke="${col}" stroke-width="1.8" stroke-linecap="round"/></svg>`});
+
+// Horario de OpenStreetMap: true abierto, false cerrado, null sin datos
+const DAYS = {Mo: 1, Tu: 2, We: 3, Th: 4, Fr: 5, Sa: 6, Su: 0};
+function osmOpen(s, d) {
+  if (!s) return null;
+  s = s.trim();
+  if (s === '24/7') return true;
+  const wd = d.getDay(), mins = d.getHours() * 60 + d.getMinutes();
+  let state = false, any = false;
+  for (let rule of s.split(';')) {
+    rule = rule.trim(); if (!rule) continue;
+    if (/^(PH|SH)\b/.test(rule)) continue;
+    const m = rule.match(/^((?:Mo|Tu|We|Th|Fr|Sa|Su)(?:\s*[-,]\s*(?:Mo|Tu|We|Th|Fr|Sa|Su))*)?\s*(.*)$/);
+    if (!m) return null;
+    let days = [0, 1, 2, 3, 4, 5, 6];
+    if (m[1]) {
+      days = [];
+      for (const part of m[1].replace(/\s/g, '').split(',')) {
+        const [a, b] = part.split('-').map(x => DAYS[x]);
+        if (b === undefined) days.push(a);
+        else { let k = a; for (let n = 0; n < 7; n++) { days.push(k); if (k === b) break; k = (k + 1) % 7; } }
+      }
+    }
+    const t = m[2].replace(/"[^"]*"/g, '').trim();
+    let ranges = [];
+    if (/^(off|closed)$/i.test(t)) ranges = [];
+    else if (t === '' && m[1]) ranges = [[0, 1440]];
+    else {
+      for (const r of t.split(',')) {
+        const q = r.trim().match(/^(\d{1,2}):(\d{2})\s*-\s*(\d{1,2}):(\d{2})\+?$/);
+        if (!q) return null;
+        let a = +q[1] * 60 + +q[2], b = +q[3] * 60 + +q[4];
+        if (b <= a) b += 1440;
+        ranges.push([a, b]);
+      }
+    }
+    if (days.includes(wd)) { any = true; state = ranges.some(([a, b]) => mins >= a && mins < b); }
+    // tramo nocturno del día anterior
+    if (days.includes((wd + 6) % 7) && ranges.some(([a, b]) => b > 1440 && mins + 1440 < b)) { any = true; state = true; }
+  }
+  return any ? state : false;
+}
+
+// Bocadillos típicos de almuerzo que se buscan en las reseñas
+const BOCAS = [[/brascad|brascà/i, 'Brascada'], [/chivito/i, 'Chivito'], [/almussafes/i, 'Almussafes'], [/blanc i negre|blanco y negro/i, 'Blanc i negre'],
+  [/esgarraet/i, 'Esgarraet'], [/figatell/i, 'Figatell'], [/sepia/i, 'Sepia'], [/calamar/i, 'Calamares'], [/tortilla|truita/i, 'Tortilla'],
+  [/longaniza|llonganissa/i, 'Longaniza'], [/morcilla|botifarra|blanquet/i, 'Morcilla/embutido'], [/sobrasada/i, 'Sobrasada'], [/\blomo\b|llom/i, 'Lomo'],
+  [/pisto|samfaina/i, 'Pisto'], [/ajos tiernos|alls tendres/i, 'Ajos tiernos'], [/at[uú]n|tonyina/i, 'Atún'], [/carne de caballo|cavall/i, 'Caballo'],
+  [/pechuga|pollo/i, 'Pollo'], [/cremaet/i, 'Cremaet'], [/cacau|cacahue/i, 'Cacaus']];
+const ALMU = /almuerz|almorz|esmorz|bocadill|entrepà|entrepa|cremaet/i;
+function bocadillos(reviews) {
+  const count = {}; let quote = null;
+  for (const r of reviews || []) {
+    const txt = (r.text || '').toString();
+    for (const [re, name] of BOCAS) if (re.test(txt)) count[name] = (count[name] || 0) + 1;
+    if (!quote && ALMU.test(txt)) {
+      const sent = txt.split(/(?<=[.!?])\s+/).find(x => ALMU.test(x)) || txt;
+      quote = {t: sent.length > 150 ? sent.slice(0, 147) + '…' : sent, a: r.authorAttribution?.displayName || ''};
+    }
+  }
+  const top = Object.entries(count).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
+  return {top, quote, almu: !!quote};
+}
+
+// Google Maps (opcional, con tu clave)
+let gmLoad = null;
+function loadGoogle(key) {
+  if (gmLoad) return gmLoad;
+  gmLoad = new Promise((ok, ko) => {
+    window.__gmReady = () => ok();
+    const sc = document.createElement('script');
+    sc.src = `https://maps.googleapis.com/maps/api/js?key=${encodeURIComponent(key)}&v=weekly&loading=async&language=es&callback=__gmReady`;
+    sc.onerror = () => { gmLoad = null; ko(new Error('no se pudo cargar Google Maps')); };
+    document.head.appendChild(sc);
+    setTimeout(() => ko(new Error('Google Maps no responde (revisa la clave)')), 15000);
+  });
+  return gmLoad;
+}
+async function googlePlaces(seg, key) {
+  await loadGoogle(key);
+  const {Place, SearchNearbyRankPreference} = await google.maps.importLibrary('places');
+  // centros cada ~3 km a lo largo del tramo
+  const centers = []; let lastKm = -1e9;
+  for (const s of seg) if (s.km - lastKm >= 3) { centers.push(s); lastKm = s.km; }
+  if (seg[seg.length-1].km - lastKm > 1.5) centers.push(seg[seg.length-1]);
+  const found = new Map();
+  for (const c of centers.slice(0, 6)) {
+    const {places} = await Place.searchNearby({
+      fields: ['id', 'displayName', 'location', 'rating', 'userRatingCount', 'regularOpeningHours', 'utcOffsetMinutes',
+        'reviews', 'googleMapsURI', 'primaryTypeDisplayName', 'businessStatus', 'formattedAddress'],
+      locationRestriction: {center: {lat: c.lat, lng: c.lon}, radius: 2200},
+      includedPrimaryTypes: ['cafe', 'bar', 'restaurant', 'coffee_shop', 'spanish_restaurant', 'tapas_restaurant', 'sandwich_shop', 'bakery'],
+      maxResultCount: 20, rankPreference: SearchNearbyRankPreference.POPULARITY, language: 'es'});
+    for (const p of places || []) if (!found.has(p.id)) found.set(p.id, p);
+  }
+  const out = [];
+  for (const p of found.values()) {
+    if (p.businessStatus && p.businessStatus !== 'OPERATIONAL') continue;
+    const lat = p.location.lat(), lon = p.location.lng();
+    let best = null, bd = 1e9;
+    for (const s of seg) { const d = dist([lat, lon], [s.lat, s.lon]); if (d < bd) { bd = d; best = s; } }
+    if (bd > 0.6) continue;
+    let open = null;
+    try { open = p.regularOpeningHours ? await p.isOpen(best.t) : null; } catch (e) { open = null; }
+    const b = bocadillos(p.reviews);
+    out.push({lat, lon, d: bd, km: best.km, t: best.t, name: p.displayName, tipo: p.primaryTypeDisplayName || '', open,
+      rating: p.rating, n: p.userRatingCount || 0, url: p.googleMapsURI, town: '', hours: '', phone: '', boc: b, google: true});
+  }
+  return out;
+}
+
+async function osmPlaces(seg) {
+  const pd = 0.008;
+  const S = Math.min(...seg.map(s => s.lat)) - pd, N = Math.max(...seg.map(s => s.lat)) + pd;
+  const W = Math.min(...seg.map(s => s.lon)) - pd, E = Math.max(...seg.map(s => s.lon)) + pd;
+  const q = `[out:json][timeout:25];(nwr["amenity"~"^(cafe|bar|restaurant|fast_food|pub)$"](${S},${W},${N},${E}););out center 300;`;
+  const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+  let els = null, last = '';
+  for (const url of SERVERS) {
+    try {
+      const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+      if (!r.ok) { last = 'OpenStreetMap respondió ' + r.status; continue; }
+      els = (await r.json()).elements || []; break;
+    } catch (e2) { last = 'sin conexión con OpenStreetMap'; }
+  }
+  if (!els) throw new Error(last);
+  const out = [];
+  for (const e of els) {
+    const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+    if (lat == null) continue;
+    let best = null, bd = 1e9;
+    for (const s of seg) { const d = dist([lat, lon], [s.lat, s.lon]); if (d < bd) { bd = d; best = s; } }
+    if (bd > 0.6) continue;
+    const tg = e.tags || {};
+    out.push({lat, lon, d: bd, km: best.km, t: best.t, name: tg.name || TIPO[tg.amenity] || 'Sin nombre', tipo: TIPO[tg.amenity] || '',
+      named: !!tg.name, hours: tg.opening_hours || '', open: osmOpen(tg.opening_hours, best.t),
+      town: tg['addr:city'] || tg['addr:place'] || '', phone: tg.phone || tg['contact:phone'] || '',
+      url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent((tg.name || '') + ' ')}${lat.toFixed(6)},${lon.toFixed(6)}`});
+  }
+  return out;
+}
+
+const OPENCOL = o => o === true ? '#16a34a' : o === false ? '#dc2626' : '#94a3b8';
+const stars = r => { const f = Math.round(r * 2) / 2; let h = ''; for (let i = 1; i <= 5; i++) h += i <= f ? '★' : (i - .5 === f ? '⯪' : '☆'); return h; };
 let foodSeq = 0;
 async function findAlmuerzo(start, v) {
   const seq = ++foodSeq;
@@ -467,51 +633,42 @@ async function findAlmuerzo(start, v) {
     box.innerHTML = card(`<div class="note">Con esta salida no pasas por la ruta en ese horario (sales a ${hhmm(start)} y llegas a ${hhmm(at(route.cum[route.cum.length-1]))}).</div>`);
     return;
   }
-  box.innerHTML = card(`<div class="note">Buscando bares y cafeterías cerca del km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)}…</div>`);
+  const key = (localStorage.getItem('ver_gkey') || '').trim();
+  box.innerHTML = card(`<div class="note">Buscando sitios cerca del km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)}${key ? ' con valoraciones de Google' : ''}…</div>`);
   L.polyline(seg.map(s => [s.lat, s.lon]), {color: '#ffd200', weight: 10, opacity: .7}).addTo(foodLayer);
-  const pd = 0.008;
-  const S = Math.min(...seg.map(s => s.lat)) - pd, N = Math.max(...seg.map(s => s.lat)) + pd;
-  const W = Math.min(...seg.map(s => s.lon)) - pd, E = Math.max(...seg.map(s => s.lon)) + pd;
-  const q = `[out:json][timeout:25];(nwr["amenity"~"^(cafe|bar|restaurant|fast_food|pub)$"](${S},${W},${N},${E}););out center 300;`;
-  let els = [];
+  let list = [], fuente = 'OpenStreetMap', aviso = '';
   try {
-    const SERVERS = ['https://overpass-api.de/api/interpreter', 'https://overpass.private.coffee/api/interpreter',
-      'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
-    let last = '';
-    for (const url of SERVERS) {
-      try {
-        const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
-        if (!r.ok) { last = 'OpenStreetMap respondió ' + r.status; continue; }
-        els = (await r.json()).elements || []; last = ''; break;
-      } catch (e2) { last = 'sin conexión con OpenStreetMap'; }
-    }
-    if (last) throw new Error(last);
+    if (key) { try { list = await googlePlaces(seg, key); fuente = 'Google'; } catch (eg) { aviso = 'Google: ' + eg.message + '. '; list = await osmPlaces(seg); } }
+    else list = await osmPlaces(seg);
   } catch (er) {
-    if (seq === foodSeq) box.innerHTML = card(`<div class="note">No se pudieron buscar sitios: ${esc(er.message)}</div>`);
+    if (seq === foodSeq) box.innerHTML = card(`<div class="note">${esc(aviso)}No se pudieron buscar sitios: ${esc(er.message)}</div>`);
     return;
   }
   if (seq !== foodSeq) return;
-  const list = [];
-  for (const e of els) {
-    const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
-    if (lat == null) continue;
-    let best = null, bd = 1e9;
-    for (const s of seg) { const d = dist([lat, lon], [s.lat, s.lon]); if (d < bd) { bd = d; best = s; } }
-    if (bd > 0.6) continue;
-    const tg = e.tags || {};
-    list.push({lat, lon, d: bd, km: best.km, t: best.t, name: tg.name || TIPO[tg.amenity] || 'Sin nombre', tipo: TIPO[tg.amenity] || '',
-      named: !!tg.name, hours: tg.opening_hours || '', town: tg['addr:city'] || tg['addr:place'] || '', phone: tg.phone || tg['contact:phone'] || ''});
-  }
-  list.sort((a, b) => (b.named - a.named) || (a.km - b.km));
-  const shown = list.slice(0, 25).sort((a, b) => a.km - b.km);
-  shown.forEach(f => L.marker([f.lat, f.lon], {icon: foodIcon}).bindPopup(
-    `<b>${esc(f.name)}</b><br>${esc(f.tipo)} · km ${fmtN(f.km, 1)} · pasas a las ${hhmm(f.t)}<br>a ${Math.round(f.d * 1000)} m de la ruta${f.hours ? '<br>' + esc(f.hours) : ''}`).addTo(foodLayer));
-  box.innerHTML = card(`<div class="note">Tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)} (en amarillo en el mapa). Sitios a menos de 600 m de la ruta según OpenStreetMap; confirma el horario antes de ir.</div>
-    ${shown.length ? shown.map(f => `<div class="food"><div class="km">km ${fmtN(f.km, 0)}<small>${hhmm(f.t)}</small></div><div>
-      <b>${esc(f.name)}</b><small>${esc(f.tipo)}${f.town ? ' · ' + esc(f.town) : ''} · a ${Math.round(f.d * 1000)} m${f.hours ? ' · ' + esc(f.hours) : ''}${f.phone ? ' · ' + esc(f.phone) : ''}</small><br>
-      <a href="https://www.google.com/maps/search/?api=1&query=${f.lat.toFixed(6)},${f.lon.toFixed(6)}" target="_blank" rel="noopener">Ver en Google Maps</a></div></div>`).join('')
-      : '<div class="food"><small>No hay bares ni cafeterías registrados cerca de ese tramo.</small></div>'}`);
+  const rank = o => o === true ? 0 : o === null ? 1 : 2;
+  const score = f => (f.rating || 0) * Math.log10((f.n || 0) + 10) + (f.boc?.almu ? 1.5 : 0) + (f.named === false ? -5 : 0);
+  list.sort((a, b) => rank(a.open) - rank(b.open) || score(b) - score(a) || a.km - b.km);
+  const shown = list.slice(0, 15);
+  shown.forEach(f => L.marker([f.lat, f.lon], {icon: foodIcon(OPENCOL(f.open))}).bindPopup(
+    `<b>${esc(f.name)}</b><br>${f.rating ? f.rating.toFixed(1) + ' ★ (' + f.n + ') · ' : ''}km ${fmtN(f.km, 1)} · pasas a las ${hhmm(f.t)}<br>` +
+    (f.open === true ? 'Abierto a esa hora' : f.open === false ? 'Cerrado a esa hora' : 'Horario desconocido')).addTo(foodLayer));
+  const est = o => o === true ? `<span class="st ok">Abierto a esa hora</span>` : o === false ? `<span class="st ko">Cerrado a esa hora</span>` : `<span class="st nd">Horario sin datos</span>`;
+  box.innerHTML = card(`<div class="note">${esc(aviso)}Tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)} (en amarillo en el mapa), sitios a menos de 600 m de la ruta. Primero los abiertos cuando pasas${fuente === 'Google' ? ', ordenados por valoración' : ''}.</div>
+    ${shown.length ? shown.map(f => `<div class="food${f.open === false ? ' off' : ''}"><div class="km">km ${fmtN(f.km, 0)}<small>${hhmm(f.t)}</small></div><div>
+      <b>${esc(f.name)}</b>
+      ${f.rating ? `<div class="rate"><span>${f.rating.toFixed(1)}</span> ${stars(f.rating)} <small>(${f.n})</small></div>` : ''}
+      ${est(f.open)}
+      <small>${esc(f.tipo)}${f.town ? ' · ' + esc(f.town) : ''} · a ${Math.round(f.d * 1000)} m${f.hours ? ' · ' + esc(f.hours) : ''}${f.phone ? ' · ' + esc(f.phone) : ''}</small>
+      ${f.boc && f.boc.top.length ? `<div class="boc">🥖 Recomiendan: <b>${f.boc.top.map(esc).join(', ')}</b></div>` : ''}
+      ${f.boc && f.boc.quote ? `<q>${esc(f.boc.quote.t)}</q>${f.boc.quote.a ? `<small class="who">— ${esc(f.boc.quote.a)}, en Google</small>` : ''}` : ''}
+      <a href="${esc(f.url)}" target="_blank" rel="noopener">Ver en Google Maps</a></div></div>`).join('')
+      : '<div class="food"><small>No hay bares ni cafeterías registrados cerca de ese tramo.</small></div>'}
+    ${fuente === 'Google' ? '<div class="note gattr">Valoraciones y reseñas: Google</div>' : (key ? '' : '<div class="note">Para ver valoraciones y bocadillos recomendados, añade tu clave de Google en «Valoraciones de Google».</div>')}`);
 }
+
+try { const k = localStorage.getItem('ver_gkey'); if (k) { $('gkey').value = k; $('gstate').textContent = 'Clave guardada ✓'; } } catch (e) {}
+$('gkey').addEventListener('change', () => { try { const k = $('gkey').value.trim(); if (k) localStorage.setItem('ver_gkey', k); else localStorage.removeItem('ver_gkey');
+  $('gstate').textContent = k ? 'Clave guardada ✓ Pulsa «Ver previsión».' : 'Sin clave: se usa OpenStreetMap.'; gmLoad = null; } catch (e) {} });
 try { const l1 = localStorage.getItem('ver_l1'), l2 = localStorage.getItem('ver_l2'); if (l1) $('lunch1').value = l1; if (l2) $('lunch2').value = l2; } catch (e) {}
 ['lunch1', 'lunch2'].forEach((id, k) => $(id).addEventListener('change', () => { try { localStorage.setItem(k ? 'ver_l2' : 'ver_l1', $(id).value); } catch (e) {} }));
 
