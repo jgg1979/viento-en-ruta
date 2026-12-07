@@ -4,157 +4,170 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#e3366c">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#ffd200">
 <meta name="description" content="Pronóstico de viento a lo largo de una ruta en bici según la hora de paso.">
 <title>Viento en ruta</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow+Condensed:ital,wght@0,600;0,700;1,700;1,800&family=Barlow:wght@400;500;600&display=swap">
 <style>
-:root{--or:#d84a1b;--bg:#111;--card:#1b1b1b;--ink:#f2f2f2;--mut:#9a9a9a;--line:#333;--tail:#2fbf5b;--cross:#e7b416;--head:#e5484d}
+/* VOICE: retransmisión de carrera ciclista, directa y deportiva
+   IDEA: el libro de ruta de una etapa: cabecera de líder, perfil, mapa y parte del viento
+   PICTURE: mapa topográfico con la ruta y el perfil de etapa coloreado por el viento
+   COLOUR/TYPE: amarillo de líder, negro asfalto, rojo de ruta; Barlow Condensed en cursiva
+   LAYOUT: una columna para móvil: cabecera, mapa, perfil, ajustes, parte, almuerzo, salidas */
+:root{color-scheme:light dark;
+  --bg:light-dark(#eef1f4,#0b0f14);--card:light-dark(#fff,#151b23);--ink:light-dark(#0f172a,#e9eef4);
+  --mut:light-dark(#5f6b7c,#94a3b8);--line:light-dark(#e3e8ee,#253041);--soft:light-dark(#f4f6f8,#1b232e);
+  --yel:#ffd200;--asf:#111418;--red:#e4002b;--tail:#16a34a;--cross:#f59e0b;--head:#dc2626}
 *{box-sizing:border-box;min-width:0}
-body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,sans-serif}
-header{background:var(--or);padding:calc(env(safe-area-inset-top) + 10px) 16px 12px;text-align:center}
-header h1{margin:0;font-size:22px;font-weight:600}
-#stats{font-size:15px;opacity:.95;margin-top:2px;font-variant-numeric:tabular-nums}
-main{max-width:900px;margin:0 auto;padding:0 12px calc(env(safe-area-inset-bottom) + 24px)}
-.row{display:flex;align-items:center;gap:14px;padding:14px 4px;border-bottom:1px solid var(--line)}
-.row label{flex:1;display:flex;flex-direction:column;color:var(--mut);font-size:14px}
-.row input{background:none;border:0;color:var(--ink);font-size:20px;padding:4px 0;width:100%;font-family:inherit}
-.row input:focus{outline:none;border-bottom:2px solid var(--or)}
-.ico{width:28px;text-align:center;color:var(--mut);font-size:22px}
-.btns{display:flex;gap:10px;justify-content:center;margin:16px 0;flex-wrap:wrap}
-button,.file{background:var(--or);color:#fff;border:0;border-radius:6px;padding:12px 22px;font-size:16px;font-weight:600;letter-spacing:.3px;cursor:pointer;min-height:44px;font-family:inherit}
-.file{background:#2a2a2a;display:inline-flex;align-items:center}
-.file input{display:none}
-button:disabled{opacity:.5}
-#map{height:62vh;min-height:360px;border-radius:10px;overflow:hidden;background:#222}
-#msg{text-align:center;color:var(--mut);min-height:22px;margin:8px 0;font-size:14px}
-.leaflet-container{background:#222}
-.wa{background:none;border:0}
-.wa div{display:flex;flex-direction:column;align-items:center;font:700 11px/1 -apple-system,sans-serif;color:#fff;text-shadow:0 1px 2px #000}
-.legend{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:10px 0}
-.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
-.card{background:var(--card);border-radius:10px;padding:14px;margin-top:14px}
-.card h2{font-size:16px;margin:0 0 10px;font-weight:600}
-.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:10px}
-.sum div{background:#232323;border-radius:8px;padding:10px}
-.sum b{display:block;font-size:22px;font-variant-numeric:tabular-nums}
-.sum span{color:var(--mut);font-size:13px}
-.fig{position:relative;height:180px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
-.scroll{overflow-x:auto}
-table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
-th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
-th{color:var(--mut);font-weight:500}
-td:first-child,th:first-child{text-align:left}
-.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
-details.card summary{font-weight:600;cursor:pointer;min-height:32px;list-style:none}
-details.card summary::after{content:" ▾";color:var(--mut)}
-.ride{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 0;color:var(--ink);text-align:left;font:inherit;cursor:pointer;border-radius:0;min-height:0}
-.ride.sel{background:#2a1a14}
-.ride svg{flex:none;width:72px;height:72px;border:1px solid #444;border-radius:4px}
-.ride b{display:block;font-size:16px}
-.ride small{color:var(--mut);font-size:13px}
-.ride .nums{display:flex;gap:14px;font-weight:600;font-size:14px;margin-top:3px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
-.empty{padding:40px 16px;text-align:center;color:var(--mut)}
-.two{display:flex;gap:16px}
-.fa{background:none;border:0}
-.food{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:flex-start}
-.food .km{flex:none;width:62px;font-variant-numeric:tabular-nums;font-weight:600}
-.food .km small{display:block;color:var(--mut);font-weight:400}
-.food b{display:block}
-.food small{color:var(--mut)}
-.food a{color:#ff8a5c;font-size:14px}
-.empty b{color:var(--ink)}
-@media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
-/* ===== Estética videojuego de acción ===== */
-:root{--or:#f5b400;--bg:#07070c;--card:rgba(14,13,22,.92);--ink:#fff;--mut:#a9a6b8;--line:#2a2838;--cash:#7dd957;--neon:#c04dff}
-body{background:radial-gradient(120% 60% at 50% 0,#1b0f2a 0,#07070c 60%) fixed;font-family:Rajdhani,system-ui,sans-serif;font-weight:600}
-header{background:linear-gradient(170deg,#ffb13b 0%,#ff6a3d 28%,#e3366c 58%,#5b2a86 100%);padding-bottom:18px;position:relative;overflow:hidden;border-bottom:4px solid #000}
-header::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 6px);pointer-events:none}
-header h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(34px,9vw,56px);line-height:1;text-transform:uppercase;letter-spacing:1px;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:4px 4px 0 #000;transform:rotate(-2deg);margin:6px 0 8px;position:relative;z-index:1}
-#stats{font-family:Rajdhani,sans-serif;font-weight:700;font-size:19px;color:var(--cash);text-shadow:2px 2px 0 #000,-1px -1px 0 #000;position:relative;z-index:1;letter-spacing:.5px}
-.row{border-bottom:2px solid var(--line)}
-.row label{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:1px;font-size:13px;color:#f5b400}
-.row input{font-family:Rajdhani,sans-serif;font-weight:700;font-size:24px;color:#fff;color-scheme:dark}
-.row input:focus{border-bottom-color:#f5b400}
-.ico{filter:grayscale(1) brightness(1.6)}
-button,.file{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:1.5px;font-size:18px;background:#f5b400;color:#000;border:3px solid #000;border-radius:4px;box-shadow:4px 4px 0 #000;transform:skew(-8deg)}
-.file{background:#fff;color:#000}
-button:active,.file:active{transform:skew(-8deg) translate(3px,3px);box-shadow:1px 1px 0 #000}
-#map{border:3px solid #000;border-radius:16px;box-shadow:0 0 0 2px #c04dff55,0 10px 30px #000;background:#0e0e16}
-.leaflet-container{background:#0e0e16;font-family:Rajdhani,sans-serif}
-.leaflet-tile-pane{filter:invert(1) hue-rotate(200deg) brightness(.95) contrast(.9) saturate(.7)}
-.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111018;color:#fff;border:2px solid #f5b400}
-.leaflet-popup-content b{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.5px;color:#f5b400}
-.legend{font-family:Rajdhani,sans-serif;font-weight:700;color:#cfcbe0}
-.card{background:var(--card);border:2px solid #000;box-shadow:0 0 0 1px #ffffff14,6px 6px 0 #000;border-radius:10px}
-.card h2,details.card summary{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:22px;text-transform:uppercase;letter-spacing:1px;color:#fff;text-shadow:2px 2px 0 #000}
-.sum div{background:#0a0a10;border:1px solid #2d2a3d;border-radius:6px}
-.sum b{font-family:Rajdhani,sans-serif;font-weight:700;font-size:30px;color:var(--cash);text-shadow:2px 2px 0 #000}
-.sum span{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.8px;font-size:12px;color:#a9a6b8}
-table{font-family:Rajdhani,sans-serif;font-weight:600;font-size:15px}
-th{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.8px;color:#f5b400}
-.ride{transform:none;box-shadow:none;border:0;border-top:2px solid var(--line);font-family:Rajdhani,sans-serif;text-transform:none;letter-spacing:0;font-size:16px;background:none;color:#fff;border-radius:0}
-.ride:active{transform:none;box-shadow:none}
-.ride.sel{background:linear-gradient(90deg,#5b2a8655,transparent)}
-.ride svg{background:#0e0e16;border:2px solid #000;box-shadow:0 0 0 1px #c04dff66}
-.ride b{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.5px;font-size:17px}
-.ride .nums{color:var(--cash);font-size:16px}
-.food .km{color:var(--cash);font-size:17px}
-.food b{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.5px}
-.food a{color:#f5b400;font-weight:700}
-.wanted{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
-.wanted span{font-family:Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:1px;color:#a9a6b8;font-size:14px}
-.stars{display:flex;gap:4px}
-.stars svg{width:30px;height:30px}
-#banner{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2000;opacity:0}
-#banner div{font-family:Anton,Impact,sans-serif;font-size:clamp(44px,13vw,96px);text-transform:uppercase;color:#f5b400;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:5px 5px 0 #000;transform:rotate(-3deg);text-align:center;line-height:1}
-#banner small{display:block;font-family:Rajdhani,sans-serif;font-weight:700;font-size:22px;color:#fff;-webkit-text-stroke:0;text-shadow:2px 2px 0 #000;margin-top:8px}
-#banner.show{animation:ban 2.6s ease forwards}
-@keyframes ban{0%{opacity:0;transform:scale(1.4)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+.cond{font-family:"Barlow Condensed",Barlow,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
+
+<style>
+header{background:var(--yel);color:var(--asf);padding:calc(env(safe-area-inset-top) + 14px) 16px 0;position:relative;overflow:hidden}
+header::before{content:"";position:absolute;right:-40px;top:0;bottom:0;width:46%;background:repeating-linear-gradient(-60deg,transparent 0 18px,rgba(0,0,0,.06) 18px 36px);pointer-events:none}
+.kicker{font:700 italic 14px/1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:1.5px;display:flex;gap:8px;align-items:center}
+.kicker i{display:inline-block;width:18px;height:3px;background:var(--asf)}
+header h1{font:800 italic clamp(32px,9vw,52px)/1 "Barlow Condensed",sans-serif;text-transform:uppercase;margin:8px 0 14px;text-wrap:balance;position:relative}
+.chips{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));background:var(--asf);color:#fff;margin:0 -16px;padding:10px 12px calc(10px);gap:6px}
+.chips div{padding:2px 4px;border-left:2px solid var(--yel)}
+.chips b{display:block;font:700 italic clamp(20px,5.6vw,28px)/1.05 "Barlow Condensed",sans-serif;white-space:nowrap}
+.chips span{font:600 11px/1.2 Barlow,sans-serif;text-transform:uppercase;letter-spacing:.6px;color:#c9ced6}
+main{max-width:900px;margin:0 auto;padding:12px 12px calc(env(safe-area-inset-bottom) + 28px)}
+.card{background:var(--card);border-radius:14px;padding:14px;margin-top:12px;box-shadow:0 1px 2px rgba(0,0,0,.06),0 6px 20px rgba(15,23,42,.06)}
+.card h2,details.card summary{font:800 italic 21px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.3px;margin:0 0 10px;display:flex;align-items:center;gap:8px}
+.card h2::before,details.card summary::before{content:"";width:6px;height:18px;background:var(--yel);transform:skewX(-14deg);flex:none}
+.note{color:var(--mut);font-size:13px}
+</style>
 <header>
+  <div class="kicker"><i></i>Previsión de viento · Etapa</div>
   <h1 id="title">Viento en ruta</h1>
-  <div id="stats">Carga un GPX de Strava</div>
-</header>
-<div id="banner"><div>¡Ruta lista!<small id="bannerSub"></small></div></div>
-<main>
-  <div class="row"><span class="ico">🕑</span>
-    <label>Salida<input type="datetime-local" id="start"></label></div>
-  <div class="row"><span class="ico">⏱</span>
-    <label>Velocidad media (km/h)<input type="number" id="speed" value="24.7" step="0.1" min="5" max="60" inputmode="decimal"></label></div>
-  <div class="row"><span class="ico">🍴</span>
-    <div class="two" style="flex:1">
-      <label>Almuerzo desde<input type="time" id="lunch1" value="09:00"></label>
-      <label>hasta<input type="time" id="lunch2" value="10:00"></label>
-    </div></div>
-
-  <div class="btns">
-    <label class="file">Cargar GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
-    <button id="go" disabled>VER PREVISIÓN</button>
+  <div class="chips">
+    <div><b id="cKm">–</b><span>km</span></div>
+    <div><b id="cUp">–</b><span>desnivel</span></div>
+    <div><b id="cV">–</b><span>km/h</span></div>
+    <div><b id="cT">–</b><span>tiempo</span></div>
   </div>
-  <div id="msg"></div>
+</header>
 
-
+<main>
+<style>
+#map{height:min(58vh,520px);min-height:320px;border-radius:14px;overflow:hidden;background:var(--soft);box-shadow:0 6px 20px rgba(15,23,42,.12)}
+.leaflet-container{font-family:Barlow,sans-serif}
+.leaflet-popup-content b{font:700 italic 16px "Barlow Condensed",sans-serif}
+.wa{background:none;border:0}
+.wa div{display:flex;flex-direction:column;align-items:center;font:700 italic 12px/1 "Barlow Condensed",sans-serif;color:#111;text-shadow:0 0 3px #fff,0 0 3px #fff}
+.legend{display:flex;gap:14px;justify-content:center;flex-wrap:wrap;font-size:13px;color:var(--mut);margin:10px 0 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+#msg{text-align:center;color:var(--mut);min-height:20px;margin:8px 0 0;font-size:14px}
+</style>
   <div id="map"></div>
   <div class="legend">
     <span><i style="background:var(--tail)"></i>A favor</span>
     <span><i style="background:var(--cross)"></i>Lateral</span>
     <span><i style="background:var(--head)"></i>En contra</span>
-    <span>La flecha indica hacia dónde sopla</span>
+    <span>La flecha apunta hacia donde sopla</span>
   </div>
+  <div id="msg"></div>
 
+<style>
+.fig{position:relative;height:190px}.fig svg{position:absolute;inset:0;width:100%;height:100%}
+</style>
+  <section class="card">
+    <h2>Perfil de etapa</h2>
+    <div class="fig"><svg id="prof"></svg></div>
+    <div class="note" id="profNote">La franja de abajo muestra el viento tramo a tramo al pulsar «Ver previsión».</div>
+  </section>
+
+<style>
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.f{display:flex;flex-direction:column;gap:4px;background:var(--soft);border-radius:10px;padding:8px 10px}
+.f.full{grid-column:1/-1}
+.f label{font:700 italic 13px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.8px;color:var(--mut)}
+.f input{background:none;border:0;color:var(--ink);font:600 19px Barlow,sans-serif;padding:2px 0;width:100%;min-height:32px}
+.f:focus-within{outline:2px solid var(--yel)}
+.f input:focus{outline:none}
+.btns{display:flex;gap:10px;margin-top:12px}
+.go,.file{flex:1;display:inline-flex;justify-content:center;align-items:center;min-height:50px;border-radius:999px;font:800 italic 19px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.8px;cursor:pointer;border:0}
+.go{background:var(--asf);color:var(--yel);flex:1.6}
+.go:disabled{opacity:.5}
+.file{background:transparent;color:var(--ink);border:2px solid var(--line)}
+.file input{display:none}
+.go:focus-visible,.file:focus-within{outline:3px solid var(--yel);outline-offset:2px}
+</style>
+  <section class="card">
+    <h2>Salida</h2>
+    <div class="grid">
+      <div class="f full"><label for="start">Fecha y hora</label><input type="datetime-local" id="start"></div>
+      <div class="f full"><label for="speed">Velocidad media (km/h)</label><input type="number" id="speed" value="24.7" step="0.1" min="5" max="60" inputmode="decimal"></div>
+      <div class="f"><label for="lunch1">Almuerzo desde</label><input type="time" id="lunch1" value="09:00"></div>
+      <div class="f"><label for="lunch2">Hasta</label><input type="time" id="lunch2" value="10:00"></div>
+    </div>
+    <div class="btns">
+      <label class="file">GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
+      <button class="go" id="go" disabled>Ver previsión</button>
+    </div>
+  </section>
+
+<style>
+.cat{display:flex;align-items:center;gap:12px;background:var(--asf);color:#fff;border-radius:12px;padding:12px 14px;margin-bottom:12px}
+.cat .badge{flex:none;width:58px;height:58px;border-radius:50%;display:grid;place-items:center;font:800 italic 20px/1 "Barlow Condensed",sans-serif;color:#111;text-align:center;background:radial-gradient(circle at 30% 30%,#fff 0 4px,transparent 5px),var(--yel)}
+.cat b{display:block;font:800 italic 22px/1.1 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.cat span{font-size:13px;color:#c9ced6}
+.bars{display:flex;flex-direction:column;gap:6px;margin-bottom:12px}
+.bar{display:grid;grid-template-columns:78px minmax(0,1fr) 44px;gap:8px;align-items:center;font-size:14px}
+.bar div{height:12px;background:var(--soft);border-radius:6px;overflow:hidden}
+.bar i{display:block;height:100%}
+.bar em{font-style:normal;font-weight:600;text-align:right;font-variant-numeric:tabular-nums}
+.sum{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}
+.sum div{background:var(--soft);border-radius:10px;padding:8px 10px}
+.sum b{display:block;font:700 italic 26px/1.1 "Barlow Condensed",sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+.sum span{color:var(--mut);font-size:12px;text-transform:uppercase;letter-spacing:.4px}
+.scroll{overflow-x:auto}
+table{width:100%;border-collapse:collapse;font-size:14px;font-variant-numeric:tabular-nums}
+th,td{padding:7px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap}
+th{color:var(--mut);font:700 italic 13px "Barlow Condensed",sans-serif;text-transform:uppercase;letter-spacing:.5px}
+td:first-child,th:first-child{text-align:left}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}
+</style>
+  <div id="out"></div>
+
+<style>
+.fa{background:none;border:0}
+.food{display:flex;gap:12px;padding:10px 0;border-top:1px solid var(--line);align-items:flex-start}
+.food .km{flex:none;width:60px;text-align:center;background:var(--asf);color:var(--yel);border-radius:8px;padding:4px 0;font:700 italic 18px/1.1 "Barlow Condensed",sans-serif}
+.food .km small{display:block;color:#fff;font:600 13px Barlow,sans-serif}
+.food b{display:block;font:700 italic 18px/1.15 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.food small{color:var(--mut)}
+.food a{color:var(--red);font-size:14px;font-weight:600}
+</style>
+  <div id="food"></div>
+
+<style>
+details.card summary{list-style:none;cursor:pointer;margin:0;min-height:30px}
+details.card summary::-webkit-details-marker{display:none}
+details.card summary::after{content:"▾";margin-left:auto;color:var(--mut);font-style:normal}
+details.card[open] summary{margin-bottom:6px}
+.ride{display:flex;gap:12px;align-items:center;width:100%;background:none;border:0;border-top:1px solid var(--line);padding:10px 4px;color:var(--ink);text-align:left;font:inherit;cursor:pointer;border-radius:8px}
+.ride.sel{background:color-mix(in srgb,var(--yel) 22%,transparent)}
+.ride svg{flex:none;width:66px;height:66px;background:var(--soft);border-radius:8px}
+.ride b{display:block;font:700 italic 18px/1.15 "Barlow Condensed",sans-serif;text-transform:uppercase}
+.ride small{color:var(--mut);font-size:13px}
+.ride .nums{display:flex;gap:12px;font-weight:600;font-size:14px;margin-top:2px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
+footer{text-align:center;color:var(--mut);font-size:12px;margin-top:18px}
+footer a{color:inherit}
+</style>
   <details class="card" id="lista">
     <summary>Mis salidas de Strava</summary>
     <div id="rides"></div>
   </details>
-  <div style="height:14px"></div>
-
-  <div id="out"></div>
-  <div id="food"></div>
+  <footer>Viento: <a href="https://open-meteo.com/">Open-Meteo</a> · Mapa y bares: <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>, <a href="https://opentopomap.org">OpenTopoMap</a></footer>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -167,40 +180,37 @@ const rad = d => d * Math.PI / 180, deg = r => r * 180 / Math.PI;
 const pad = n => String(n).padStart(2, '0');
 const localISO = d => `${d.getFullYear()}-${pad(d.getMonth()+1)}-${pad(d.getDate())}`;
 const hhmm = d => `${pad(d.getHours())}:${pad(d.getMinutes())}`;
-const fmtDur = h => `${Math.floor(h)}h ${pad(Math.round((h % 1) * 60))}min`;
+const fmtDur = h => `${Math.floor(h)}h${pad(Math.round((h % 1) * 60))}`;
 const fmtN = (n, d = 0) => n.toLocaleString('es-ES', {minimumFractionDigits: d, maximumFractionDigits: d});
-
-function dist(a, b) {
-  const dLat = rad(b[0]-a[0]), dLon = rad(b[1]-a[1]);
-  const x = Math.sin(dLat/2)**2 + Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2;
-  return 2 * R * Math.asin(Math.sqrt(x));
-}
-function bearing(a, b) {
-  const y = Math.sin(rad(b[1]-a[1])) * Math.cos(rad(b[0]));
+const dist = (a, b) => { const dLat = rad(b[0]-a[0]), dLon = rad(b[1]-a[1]);
+  const x = Math.sin(dLat/2)**2 + Math.cos(rad(a[0]))*Math.cos(rad(b[0]))*Math.sin(dLon/2)**2; return 2 * R * Math.asin(Math.sqrt(x)); };
+const bearing = (a, b) => { const y = Math.sin(rad(b[1]-a[1])) * Math.cos(rad(b[0]));
   const x = Math.cos(rad(a[0]))*Math.sin(rad(b[0])) - Math.sin(rad(a[0]))*Math.cos(rad(b[0]))*Math.cos(rad(b[1]-a[1]));
-  return (deg(Math.atan2(y, x)) + 360) % 360;
-}
+  return (deg(Math.atan2(y, x)) + 360) % 360; };
 const DIRS = ['N','NNE','NE','ENE','E','ESE','SE','SSE','S','SSO','SO','OSO','O','ONO','NO','NNO'];
 const dirName = d => DIRS[Math.round(d / 22.5) % 16];
+const effHex = c => c > 0.35 ? '#16a34a' : c < -0.35 ? '#dc2626' : '#f59e0b';
+const effText = c => c > 0.35 ? 'A favor' : c < -0.35 ? 'En contra' : 'Lateral';
 
-// estado
-let route = null; // {name, pts:[[lat,lon,ele]], cum:[km], gain}
-let lastRes = null;
+let route = null, windPts = null;
 
-// fecha por defecto: mañana a las 8:00 o la próxima hora en punto
 (() => {
   const d = new Date(); d.setMinutes(0, 0, 0); d.setHours(d.getHours() + 1);
   $('start').value = `${localISO(d)}T${hhmm(d)}`;
   try { const s = localStorage.getItem('ver_speed'); if (s) $('speed').value = s; } catch (e) {}
 })();
 
-// mapa
+// ---- mapa ----
 const map = L.map('map', {zoomControl: false}).setView([38.80, -0.85], 10);
 L.control.zoom({position: 'topright'}).addTo(map);
-L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
-  maxZoom: 19, attribution: '© OpenStreetMap'
-}).addTo(map);
-let lineLayer = null, arrowLayer = L.layerGroup().addTo(map);
+L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {maxZoom: 17, subdomains: 'abc', attribution: '© OpenStreetMap, © OpenTopoMap'}).addTo(map);
+let lineLayer = null;
+const arrowLayer = L.layerGroup().addTo(map);
+const foodLayer = L.layerGroup().addTo(map);
+const flag = L.divIcon({className: 'fa', iconSize: [28, 32], iconAnchor: [4, 30], html:
+  `<svg width="28" height="32" viewBox="0 0 28 32"><path d="M4 30V3" stroke="#111" stroke-width="2.5" stroke-linecap="round"/>
+   <rect x="5" y="3" width="20" height="13" fill="#fff" stroke="#111" stroke-width="1.5"/>
+   <path d="M5 3h5v4.3H5zM15 3h5v4.3h-5zM10 7.3h5v4.3h-5zM20 7.3h5v4.3h-5zM5 11.6h5V16H5zM15 11.6h5V16h-5z" fill="#111"/></svg>`});
 
 function parseGPX(text, fname) {
   const xml = new DOMParser().parseFromString(text, 'application/xml');
@@ -208,18 +218,15 @@ function parseGPX(text, fname) {
   let nodes = [...xml.getElementsByTagName('trkpt')];
   if (!nodes.length) nodes = [...xml.getElementsByTagName('rtept')];
   if (nodes.length < 2) throw new Error('El GPX no tiene puntos de ruta');
-  const pts = nodes.map(n => {
-    const e = n.getElementsByTagName('ele')[0];
+  const pts = nodes.map(n => { const e = n.getElementsByTagName('ele')[0];
     return [parseFloat(n.getAttribute('lat')), parseFloat(n.getAttribute('lon')), e ? parseFloat(e.textContent) : null];
   }).filter(p => isFinite(p[0]) && isFinite(p[1]));
   const cum = [0]; let gain = 0, lastE = pts[0][2];
   for (let i = 1; i < pts.length; i++) {
     cum.push(cum[i-1] + dist(pts[i-1], pts[i]));
     const e = pts[i][2];
-    if (e != null && lastE != null) {
-      if (e - lastE > 2) { gain += e - lastE; lastE = e; }  // umbral para quitar ruido
-      else if (lastE - e > 2) lastE = e;
-    } else if (e != null) lastE = e;
+    if (e != null && lastE != null) { if (e - lastE > 2) { gain += e - lastE; lastE = e; } else if (lastE - e > 2) lastE = e; }
+    else if (e != null) lastE = e;
   }
   const nm = xml.getElementsByTagName('name')[0];
   return {name: (nm && nm.textContent.trim()) || fname.replace(/\.gpx$/i, ''), pts, cum, gain};
@@ -227,21 +234,88 @@ function parseGPX(text, fname) {
 
 function showRoute() {
   if (lineLayer) map.removeLayer(lineLayer);
-  arrowLayer.clearLayers();
-  if (typeof foodLayer !== 'undefined') { foodLayer.clearLayers(); $('food').innerHTML = ''; }
+  arrowLayer.clearLayers(); foodLayer.clearLayers();
+  windPts = null; $('out').innerHTML = ''; $('food').innerHTML = '';
   const ll = route.pts.map(p => [p[0], p[1]]);
-  lineLayer = L.layerGroup([L.polyline(ll, {color: '#c04dff', weight: 12, opacity: .3}), L.polyline(ll, {color: '#e08bff', weight: 4})]).addTo(map);
-  map.fitBounds(L.latLngBounds(ll), {padding: [20, 20]});
+  lineLayer = L.layerGroup([
+    L.polyline(ll, {color: '#fff', weight: 8, opacity: .95}),
+    L.polyline(ll, {color: '#e4002b', weight: 4.5}),
+    L.marker(ll[ll.length-1], {icon: flag, interactive: false}),
+    L.circleMarker(ll[0], {radius: 7, color: '#fff', weight: 3, fillColor: '#16a34a', fillOpacity: 1})
+  ]).addTo(map);
+  map.fitBounds(L.latLngBounds(ll), {padding: [24, 24]});
   $('title').textContent = route.name;
   updateStats();
   $('go').disabled = false;
-  $('out').innerHTML = '';
+  renderProfile();
+  fillElevation(route);
 }
 function updateStats() {
   if (!route) return;
   const km = route.cum[route.cum.length-1], v = parseFloat($('speed').value) || 20;
-  $('stats').textContent = `${fmtN(km)} km  ${fmtN(route.gain)} m↑  ${fmtN(v, 1)} km/h  ${fmtDur(km / v)}`;
+  $('cKm').textContent = fmtN(km, 1);
+  $('cUp').textContent = fmtN(route.gain) + ' m';
+  $('cV').textContent = fmtN(v, 1);
+  $('cT').textContent = fmtDur(km / v);
 }
+
+// altitud para rutas sin datos de elevación (Open-Meteo Elevation)
+async function fillElevation(r) {
+  if (r.pts.some(p => p[2] != null)) return;
+  const n = Math.min(100, r.pts.length);
+  const idx = Array.from({length: n}, (_, k) => Math.round(k * (r.pts.length - 1) / (n - 1)));
+  try {
+    const url = 'https://api.open-meteo.com/v1/elevation?' + new URLSearchParams({
+      latitude: idx.map(i => r.pts[i][0].toFixed(5)).join(','), longitude: idx.map(i => r.pts[i][1].toFixed(5)).join(',')});
+    const res = await fetch(url); if (!res.ok) return;
+    const el = (await res.json()).elevation; if (!el || el.length !== n) return;
+    for (let k = 0; k < n - 1; k++) {
+      const a = idx[k], b = idx[k+1];
+      for (let i = a; i <= b; i++) r.pts[i][2] = el[k] + (el[k+1] - el[k]) * (b === a ? 0 : (i - a) / (b - a));
+    }
+    if (route === r) renderProfile();
+  } catch (e) {}
+}
+
+// ---- perfil de etapa ----
+const prof = $('prof');
+function renderProfile() {
+  const W = prof.clientWidth, H = prof.clientHeight; if (!W || !route) return;
+  const total = route.cum[route.cum.length-1];
+  const eles = route.pts.map(p => p[2]).filter(e => e != null);
+  const band = windPts ? 12 : 0, padL = 38, padR = 6, axis = 18, top = 10;
+  const base = H - axis - (band ? band + 6 : 0);
+  const x = km => padL + km / total * (W - padL - padR);
+  const ink = getComputedStyle(document.body).color;
+  let g = `<defs><linearGradient id="pg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffd200" stop-opacity=".95"/><stop offset="1" stop-color="#ffd200" stop-opacity=".25"/></linearGradient></defs>`;
+  if (eles.length) {
+    const mn = Math.min(...eles), mx = Math.max(...eles), rg = Math.max(30, mx - mn);
+    const lo = mn - rg * 0.15;
+    const y = e => top + (1 - (e - lo) / (mx - lo)) * (base - top);
+    const step = Math.max(1, Math.floor(route.pts.length / 500));
+    let d = '';
+    for (let i = 0; i < route.pts.length; i += step) if (route.pts[i][2] != null) d += `${d ? 'L' : 'M'}${x(route.cum[i]).toFixed(1)},${y(route.pts[i][2]).toFixed(1)}`;
+    const lastX = x(total);
+    g += `<path d="${d}L${lastX},${base}L${x(0)},${base}Z" fill="url(#pg)"/><path d="${d}" fill="none" stroke="${ink}" stroke-width="2" stroke-linejoin="round"/>`;
+    [mx, mn].forEach(v => g += `<text x="${padL - 6}" y="${y(v) + 4}" text-anchor="end" fill="currentColor" opacity=".6" font-size="11">${Math.round(v)}</text>`);
+    g += `<text x="${padL - 6}" y="${top - 1}" text-anchor="end" fill="currentColor" opacity=".6" font-size="10">m</text>`;
+  } else {
+    g += `<text x="${W/2}" y="${base/2}" text-anchor="middle" fill="currentColor" opacity=".6" font-size="14">Calculando altitud…</text>`;
+  }
+  g += `<line x1="${padL}" x2="${W - padR}" y1="${base}" y2="${base}" stroke="currentColor" opacity=".25"/>`;
+  if (windPts) windPts.forEach((p, k) => {
+    const a = k ? (windPts[k-1].km + p.km) / 2 : 0, b = k < windPts.length - 1 ? (p.km + windPts[k+1].km) / 2 : total;
+    g += `<rect x="${x(a)}" y="${base + 6}" width="${Math.max(1, x(b) - x(a))}" height="${band}" fill="${effHex(p.comp)}"/>`;
+  });
+  const ticks = W < 520 ? 4 : 8;
+  for (let t = 0; t <= ticks; t++) {
+    const km = total * t / ticks;
+    g += `<text x="${x(km)}" y="${H - 3}" fill="currentColor" opacity=".6" font-size="11" text-anchor="${t === 0 ? 'start' : t === ticks ? 'end' : 'middle'}">${Math.round(km)} km</text>`;
+  }
+  prof.style.color = ink;
+  prof.innerHTML = g;
+}
+const ro = new ResizeObserver(renderProfile); ro.observe(prof);
 
 $('gpx').addEventListener('change', async e => {
   const f = e.target.files[0]; if (!f) return;
@@ -249,12 +323,13 @@ $('gpx').addEventListener('change', async e => {
     const txt = await f.text();
     route = parseGPX(txt, f.name);
     try { localStorage.setItem('ver_gpx', txt); localStorage.setItem('ver_gpxname', f.name); localStorage.removeItem('ver_strava'); } catch (er) {}
+    document.querySelectorAll('.ride').forEach(x => x.classList.remove('sel'));
     showRoute(); $('msg').textContent = '';
   } catch (er) { $('msg').textContent = er.message; }
 });
 $('speed').addEventListener('input', () => { updateStats(); try { localStorage.setItem('ver_speed', $('speed').value); } catch (e) {} });
 
-// muestreo de puntos a lo largo de la ruta
+// ---- viento ----
 function samplePoints() {
   const total = route.cum[route.cum.length-1];
   const step = Math.max(2, total / 30);
@@ -265,7 +340,6 @@ function samplePoints() {
     const seg = route.cum[j] - route.cum[i] || 1;
     const t = Math.min(1, Math.max(0, (next - route.cum[i]) / seg));
     const a = route.pts[i], b = route.pts[j];
-    // rumbo medido sobre ~300 m para evitar ruido
     let k = j; while (k < route.pts.length - 1 && route.cum[k] - route.cum[i] < 0.3) k++;
     let h = i; while (h > 0 && route.cum[i] - route.cum[h] < 0.1) h--;
     out.push({km: next, lat: a[0] + (b[0]-a[0]) * t, lon: a[1] + (b[1]-a[1]) * t, brg: bearing(route.pts[h], route.pts[k])});
@@ -275,8 +349,6 @@ function samplePoints() {
   }
   return out;
 }
-
-// interpola viento como vector entre dos horas
 function windAt(h, when) {
   const times = h.time.map(t => new Date(t).getTime());
   const ms = when.getTime();
@@ -288,16 +360,9 @@ function windAt(h, when) {
   const a = vec(i-1), b = vec(i);
   const u = a[0] + (b[0]-a[0]) * f, v = a[1] + (b[1]-a[1]) * f;
   const lin = key => h[key] ? h[key][i-1] + (h[key][i] - h[key][i-1]) * f : null;
-  return {
-    speed: Math.hypot(u, v), from: (deg(Math.atan2(u, v)) + 360) % 360,
-    gust: lin('wind_gusts_10m'), temp: lin('temperature_2m'),
-    rain: h.precipitation_probability ? Math.max(h.precipitation_probability[i-1], h.precipitation_probability[i]) : null
-  };
+  return {speed: Math.hypot(u, v), from: (deg(Math.atan2(u, v)) + 360) % 360, gust: lin('wind_gusts_10m'), temp: lin('temperature_2m'),
+    rain: h.precipitation_probability ? Math.max(h.precipitation_probability[i-1], h.precipitation_probability[i]) : null};
 }
-
-const effColor = c => c > 0.35 ? 'var(--tail)' : c < -0.35 ? 'var(--head)' : 'var(--cross)';
-const effHex = c => c > 0.35 ? '#2fbf5b' : c < -0.35 ? '#e5484d' : '#e7b416';
-const effText = c => c > 0.35 ? 'A favor' : c < -0.35 ? 'En contra' : 'Lateral';
 
 $('go').addEventListener('click', async () => {
   if (!route) return;
@@ -309,131 +374,81 @@ $('go').addEventListener('click', async () => {
   const end = new Date(start.getTime() + total / v * 3600e3);
   const maxDay = new Date(); maxDay.setDate(maxDay.getDate() + 15);
   if (end > maxDay) { $('msg').textContent = 'El pronóstico llega solo a 16 días vista'; return; }
-
   const pts = samplePoints();
   pts.forEach(p => p.when = new Date(start.getTime() + p.km / v * 3600e3));
   const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'Europe/Madrid';
-  const endP = new Date(end.getTime() + 3600e3);
   const url = 'https://api.open-meteo.com/v1/forecast?' + new URLSearchParams({
-    latitude: pts.map(p => p.lat.toFixed(4)).join(','),
-    longitude: pts.map(p => p.lon.toFixed(4)).join(','),
+    latitude: pts.map(p => p.lat.toFixed(4)).join(','), longitude: pts.map(p => p.lon.toFixed(4)).join(','),
     hourly: 'wind_speed_10m,wind_direction_10m,wind_gusts_10m,temperature_2m,precipitation_probability',
-    wind_speed_unit: 'kmh', timezone: tz,
-    start_date: localISO(start), end_date: localISO(endP)
-  });
+    wind_speed_unit: 'kmh', timezone: tz, start_date: localISO(start), end_date: localISO(new Date(end.getTime() + 3600e3))});
   $('go').disabled = true; $('msg').textContent = 'Consultando pronóstico…';
   try {
     const r = await fetch(url);
     if (!r.ok) throw new Error('Open-Meteo respondió ' + r.status);
-    let data = await r.json();
-    if (!Array.isArray(data)) data = [data];
+    let data = await r.json(); if (!Array.isArray(data)) data = [data];
     pts.forEach((p, k) => {
       p.w = windAt(data[k].hourly, p.when);
-      const toward = (p.w.from + 180) % 360;
-      p.comp = Math.cos(rad(toward - p.brg));           // +1 a favor, -1 en contra
+      p.comp = Math.cos(rad((p.w.from + 180) % 360 - p.brg));
       p.along = p.w.speed * p.comp;
     });
-    lastRes = pts;
+    windPts = pts;
     draw(pts, start, end);
+    renderProfile();
+    $('msg').textContent = `Previsión de ${hhmm(start)} a ${hhmm(end)}`;
     findAlmuerzo(start, v);
-    const bn = $('banner'); $('bannerSub').textContent = `Salida ${hhmm(start)} · llegada ${hhmm(end)}`;
-    bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
-    $('msg').textContent = `Previsión de ${hhmm(start)} a ${hhmm(end)} · Open-Meteo`;
-  } catch (er) {
-    $('msg').textContent = 'No se pudo obtener el pronóstico: ' + er.message;
-  } finally { $('go').disabled = false; }
+    $('map').scrollIntoView({behavior: 'smooth', block: 'start'});
+  } catch (er) { $('msg').textContent = 'No se pudo obtener el pronóstico: ' + er.message; }
+  finally { $('go').disabled = false; }
 });
 
 function arrowIcon(p) {
   const toward = (p.w.from + 180) % 360;
-  const s = Math.round(Math.min(46, 24 + p.w.speed * 0.8));
-  const col = effHex(p.comp);
-  const svg = `<svg width="${s}" height="${s}" viewBox="0 0 24 24" style="transform:rotate(${toward}deg);filter:drop-shadow(0 1px 2px #000)">
-    <path d="M12 2 L19 12 L14.5 12 L14.5 22 L9.5 22 L9.5 12 L5 12 Z" fill="${col}" stroke="#111" stroke-width="1.2" stroke-linejoin="round"/></svg>`;
-  return L.divIcon({className: 'wa', iconSize: [s, s + 12], iconAnchor: [s/2, s/2],
-    html: `<div>${svg}<span>${Math.round(p.w.speed)}</span></div>`});
+  const s = Math.round(Math.min(44, 22 + p.w.speed * 0.8));
+  return L.divIcon({className: 'wa', iconSize: [s, s + 12], iconAnchor: [s/2, s/2], html:
+    `<div><svg width="${s}" height="${s}" viewBox="0 0 24 24" style="transform:rotate(${toward}deg);filter:drop-shadow(0 1px 1.5px rgba(0,0,0,.5))">
+    <path d="M12 2 L19 12 L14.5 12 L14.5 22 L9.5 22 L9.5 12 L5 12 Z" fill="${effHex(p.comp)}" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+    <span>${Math.round(p.w.speed)}</span></div>`});
 }
+const CATS = [['Suave', '–'], ['Cat. 4', '4'], ['Cat. 3', '3'], ['Cat. 2', '2'], ['Cat. 1', '1'], ['Fuera de categoría', 'HC']];
 
 function draw(pts, start, end) {
   arrowLayer.clearLayers();
-  pts.forEach(p => {
-    L.marker([p.lat, p.lon], {icon: arrowIcon(p), interactive: true})
-      .bindPopup(`<b>km ${fmtN(p.km, 1)} · ${hhmm(p.when)}</b><br>
-        Viento ${Math.round(p.w.speed)} km/h del ${dirName(p.w.from)}<br>
-        Rachas ${p.w.gust != null ? Math.round(p.w.gust) : '–'} km/h<br>
-        ${effText(p.comp)} (${p.along >= 0 ? '+' : ''}${fmtN(p.along, 1)} km/h)<br>
-        ${p.w.temp != null ? fmtN(p.w.temp, 1) + ' °C' : ''}${p.w.rain != null ? ' · lluvia ' + p.w.rain + ' %' : ''}`)
-      .addTo(arrowLayer);
-  });
-
+  pts.forEach(p => L.marker([p.lat, p.lon], {icon: arrowIcon(p)}).bindPopup(
+    `<b>km ${fmtN(p.km, 1)} · ${hhmm(p.when)}</b><br>Viento ${Math.round(p.w.speed)} km/h del ${dirName(p.w.from)}<br>
+     Rachas ${p.w.gust != null ? Math.round(p.w.gust) : '–'} km/h<br>${effText(p.comp)} (${p.along >= 0 ? '+' : ''}${fmtN(p.along, 1)} km/h)<br>
+     ${p.w.temp != null ? fmtN(p.w.temp, 1) + ' °C' : ''}${p.w.rain != null ? ' · lluvia ' + p.w.rain + ' %' : ''}`).addTo(arrowLayer));
   const n = pts.length;
   const pct = c => Math.round(pts.filter(c).length / n * 100);
+  const head = pct(p => p.comp < -0.35), cross = pct(p => Math.abs(p.comp) <= 0.35), tail = 100 - head - cross;
   const avgAlong = pts.reduce((s, p) => s + p.along, 0) / n;
   const maxG = Math.max(...pts.map(p => p.w.gust || 0));
   const temps = pts.map(p => p.w.temp).filter(t => t != null);
   const rain = Math.max(...pts.map(p => p.w.rain || 0));
-
   const lvl = maxG < 15 ? 0 : maxG < 25 ? 1 : maxG < 35 ? 2 : maxG < 45 ? 3 : maxG < 55 ? 4 : 5;
-  const star = on => `<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="${on ? '#fff' : 'none'}" stroke="${on ? '#000' : '#666'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  const bar = (lbl, v, col) => `<div class="bar"><span>${lbl}</span><div><i style="width:${v}%;background:${col}"></i></div><em>${v} %</em></div>`;
   $('out').innerHTML = `
-  <div class="card"><div class="wanted"><h2 style="margin:0">Resumen</h2><span>Nivel de viento</span><div class="stars">${[1,2,3,4,5].map(i => star(i <= lvl)).join('')}</div></div><div class="sum">
-    <div><b style="color:var(--head)">${pct(p => p.comp < -0.35)} %</b><span>en contra</span></div>
-    <div><b style="color:var(--cross)">${pct(p => Math.abs(p.comp) <= 0.35)} %</b><span>lateral</span></div>
-    <div><b style="color:var(--tail)">${pct(p => p.comp > 0.35)} %</b><span>a favor</span></div>
-    <div><b>${avgAlong >= 0 ? '+' : ''}${fmtN(avgAlong, 1)}</b><span>km/h viento medio en ruta</span></div>
-    <div><b>${Math.round(maxG)}</b><span>km/h racha máx.</span></div>
-    <div><b>${temps.length ? fmtN(Math.min(...temps), 0) + '–' + fmtN(Math.max(...temps), 0) : '–'}</b><span>°C</span></div>
-    <div><b>${rain} %</b><span>prob. lluvia máx.</span></div>
-    <div><b>${hhmm(end)}</b><span>llegada estimada</span></div>
-  </div></div>
-  <div class="card"><h2>Perfil y viento</h2><div class="fig"><svg id="prof"></svg></div></div>
-  <div class="card"><h2>Detalle por punto</h2><div class="scroll"><table>
+  <section class="card"><h2>Parte del viento</h2>
+    <div class="cat"><div class="badge">${CATS[lvl][1]}</div><div><b>Viento ${CATS[lvl][0]}</b>
+      <span>Racha máxima ${Math.round(maxG)} km/h · ${avgAlong >= 0 ? 'te empuja' : 'te frena'} de media ${fmtN(Math.abs(avgAlong), 1)} km/h</span></div></div>
+    <div class="bars">${bar('En contra', head, 'var(--head)')}${bar('Lateral', cross, 'var(--cross)')}${bar('A favor', tail, 'var(--tail)')}</div>
+    <div class="sum">
+      <div><b>${hhmm(start)}</b><span>salida</span></div>
+      <div><b>${hhmm(end)}</b><span>llegada</span></div>
+      <div><b>${temps.length ? fmtN(Math.min(...temps), 0) + '–' + fmtN(Math.max(...temps), 0) + '°' : '–'}</b><span>temperatura</span></div>
+      <div><b>${rain} %</b><span>lluvia máx.</span></div>
+    </div></section>
+  <details class="card"><summary>Detalle km a km</summary><div class="scroll"><table>
     <thead><tr><th>km</th><th>Hora</th><th>Viento</th><th>Dir.</th><th>Racha</th><th>Efecto</th><th>°C</th><th>Lluvia</th></tr></thead>
-    <tbody>${pts.map(p => `<tr>
-      <td>${fmtN(p.km, 1)}</td><td>${hhmm(p.when)}</td><td>${Math.round(p.w.speed)}</td>
-      <td>${dirName(p.w.from)}</td><td>${p.w.gust != null ? Math.round(p.w.gust) : '–'}</td>
-      <td><span class="dot" style="background:${effColor(p.comp)}"></span>${p.along >= 0 ? '+' : ''}${fmtN(p.along, 0)}</td>
-      <td>${p.w.temp != null ? fmtN(p.w.temp, 0) : '–'}</td><td>${p.w.rain != null ? p.w.rain + ' %' : '–'}</td></tr>`).join('')}
-    </tbody></table></div></div>`;
-
-  const svg = $('prof');
-  const render = () => {
-    const W = svg.clientWidth, H = svg.clientHeight; if (!W) return;
-    const total = route.cum[route.cum.length-1];
-    const eles = route.pts.map(p => p[2]).filter(e => e != null);
-    const band = 14, padL = 34, padB = 18 + band, top = 8;
-    const x = km => padL + km / total * (W - padL - 6);
-    let body = '';
-    if (eles.length) {
-      const mn = Math.min(...eles), mx = Math.max(...eles), rg = Math.max(20, mx - mn);
-      const y = e => top + (1 - (e - mn) / rg) * (H - padB - top);
-      const stepI = Math.max(1, Math.floor(route.pts.length / 600));
-      let d = `M${x(0)},${H - padB}`;
-      for (let i = 0; i < route.pts.length; i += stepI) if (route.pts[i][2] != null) d += `L${x(route.cum[i]).toFixed(1)},${y(route.pts[i][2]).toFixed(1)}`;
-      d += `L${x(total)},${H - padB}Z`;
-      body += `<path d="${d}" fill="#c04dff44" stroke="#e08bff" stroke-width="1.5"/>`;
-      body += `<text x="2" y="${top + 10}" fill="#9a9a9a" font-size="11">${Math.round(mx)} m</text><text x="2" y="${H - padB}" fill="#9a9a9a" font-size="11">${Math.round(mn)} m</text>`;
-    }
-    pts.forEach((p, k) => {
-      const a = k ? (pts[k-1].km + p.km) / 2 : 0, b = k < pts.length - 1 ? (p.km + pts[k+1].km) / 2 : total;
-      body += `<rect x="${x(a)}" y="${H - band - 16}" width="${Math.max(1, x(b) - x(a))}" height="${band}" fill="${effHex(p.comp)}"/>`;
-    });
-    const ticks = W < 520 ? 4 : 8;
-    for (let t = 0; t <= ticks; t++) {
-      const km = total * t / ticks;
-      body += `<text x="${x(km)}" y="${H - 3}" fill="#9a9a9a" font-size="11" text-anchor="${t === 0 ? 'start' : t === ticks ? 'end' : 'middle'}">${Math.round(km)}</text>`;
-    }
-    svg.innerHTML = body;
-  };
-  const ro = new ResizeObserver(render); ro.observe(svg);
+    <tbody>${pts.map(p => `<tr><td>${fmtN(p.km, 1)}</td><td>${hhmm(p.when)}</td><td>${Math.round(p.w.speed)}</td><td>${dirName(p.w.from)}</td>
+      <td>${p.w.gust != null ? Math.round(p.w.gust) : '–'}</td><td><span class="dot" style="background:${effHex(p.comp)}"></span>${p.along >= 0 ? '+' : ''}${fmtN(p.along, 0)}</td>
+      <td>${p.w.temp != null ? fmtN(p.w.temp, 0) : '–'}</td><td>${p.w.rain != null ? p.w.rain + ' %' : '–'}</td></tr>`).join('')}</tbody></table></div></details>`;
 }
 
-// ---- Sitios para almorzar (OpenStreetMap / Overpass) ----
-const foodLayer = L.layerGroup().addTo(map);
+// ---- sitios para almorzar (OpenStreetMap / Overpass) ----
 const TIPO = {cafe: 'Cafetería', bar: 'Bar', restaurant: 'Restaurante', fast_food: 'Comida rápida', pub: 'Bar'};
-const foodIcon = L.divIcon({className: 'fa', iconSize: [30, 30], iconAnchor: [15, 15],
-  html: `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#fff" stroke="#d84a1b" stroke-width="2.5"/>
-  <path d="M10 8v6a2 2 0 0 0 4 0V8M12 8v14M19 8c-2 1-2 6 0 7v7" fill="none" stroke="#d84a1b" stroke-width="1.8" stroke-linecap="round"/></svg>`});
+const foodIcon = L.divIcon({className: 'fa', iconSize: [30, 30], iconAnchor: [15, 15], html:
+  `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#111418" stroke="#ffd200" stroke-width="2.5"/>
+  <path d="M10 8v6a2 2 0 0 0 4 0V8M12 8v14M19 8c-2 1-2 6 0 7v7" fill="none" stroke="#ffd200" stroke-width="1.8" stroke-linecap="round"/></svg>`});
 let foodSeq = 0;
 async function findAlmuerzo(start, v) {
   const seq = ++foodSeq;
@@ -444,22 +459,19 @@ async function findAlmuerzo(start, v) {
   const w1 = new Date(start); w1.setHours(h1, m1, 0, 0);
   const w2 = new Date(start); w2.setHours(h2, m2, 0, 0);
   const at = km => new Date(start.getTime() + km / v * 3600e3);
-  // puntos de la ruta por los que se pasa dentro del horario
   const seg = [];
   route.pts.forEach((p, i) => { const t = at(route.cum[i]); if (t >= w1 && t <= w2) seg.push({lat: p[0], lon: p[1], km: route.cum[i], t}); });
   const lbl = `${$('lunch1').value}–${$('lunch2').value}`;
+  const card = inner => `<section class="card"><h2>Almuerzo ${esc(lbl)}</h2>${inner}</section>`;
   if (!seg.length) {
-    const total = route.cum[route.cum.length-1];
-    box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2><small style="color:var(--mut)">
-      Con esta salida no pasas por la ruta en ese horario (sales a ${hhmm(start)} y llegas a ${hhmm(at(total))}).</small></div>`;
+    box.innerHTML = card(`<div class="note">Con esta salida no pasas por la ruta en ese horario (sales a ${hhmm(start)} y llegas a ${hhmm(at(route.cum[route.cum.length-1]))}).</div>`);
     return;
   }
-  box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2><small style="color:var(--mut)">Buscando bares y cafeterías cerca del tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)}…</small></div>`;
-  // tramo resaltado
-  L.polyline(seg.map(s => [s.lat, s.lon]), {color: '#ffd23f', weight: 7, opacity: .55}).addTo(foodLayer);
-  const pad = 0.008;
-  const S = Math.min(...seg.map(s => s.lat)) - pad, N = Math.max(...seg.map(s => s.lat)) + pad;
-  const W = Math.min(...seg.map(s => s.lon)) - pad, E = Math.max(...seg.map(s => s.lon)) + pad;
+  box.innerHTML = card(`<div class="note">Buscando bares y cafeterías cerca del km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)}…</div>`);
+  L.polyline(seg.map(s => [s.lat, s.lon]), {color: '#ffd200', weight: 10, opacity: .7}).addTo(foodLayer);
+  const pd = 0.008;
+  const S = Math.min(...seg.map(s => s.lat)) - pd, N = Math.max(...seg.map(s => s.lat)) + pd;
+  const W = Math.min(...seg.map(s => s.lon)) - pd, E = Math.max(...seg.map(s => s.lon)) + pd;
   const q = `[out:json][timeout:25];(nwr["amenity"~"^(cafe|bar|restaurant|fast_food|pub)$"](${S},${W},${N},${E}););out center 300;`;
   let els = [];
   try {
@@ -468,15 +480,14 @@ async function findAlmuerzo(start, v) {
     let last = '';
     for (const url of SERVERS) {
       try {
-        const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q),
-          headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+        const r = await fetch(url, {method: 'POST', body: 'data=' + encodeURIComponent(q), headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
         if (!r.ok) { last = 'OpenStreetMap respondió ' + r.status; continue; }
         els = (await r.json()).elements || []; last = ''; break;
       } catch (e2) { last = 'sin conexión con OpenStreetMap'; }
     }
     if (last) throw new Error(last);
   } catch (er) {
-    if (seq === foodSeq) box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2><small style="color:var(--mut)">No se pudieron buscar sitios: ${esc(er.message)}</small></div>`;
+    if (seq === foodSeq) box.innerHTML = card(`<div class="note">No se pudieron buscar sitios: ${esc(er.message)}</div>`);
     return;
   }
   if (seq !== foodSeq) return;
@@ -491,22 +502,20 @@ async function findAlmuerzo(start, v) {
     list.push({lat, lon, d: bd, km: best.km, t: best.t, name: tg.name || TIPO[tg.amenity] || 'Sin nombre', tipo: TIPO[tg.amenity] || '',
       named: !!tg.name, hours: tg.opening_hours || '', town: tg['addr:city'] || tg['addr:place'] || '', phone: tg.phone || tg['contact:phone'] || ''});
   }
-  // primero los que tienen nombre, ordenados por km
   list.sort((a, b) => (b.named - a.named) || (a.km - b.km));
   const shown = list.slice(0, 25).sort((a, b) => a.km - b.km);
   shown.forEach(f => L.marker([f.lat, f.lon], {icon: foodIcon}).bindPopup(
     `<b>${esc(f.name)}</b><br>${esc(f.tipo)} · km ${fmtN(f.km, 1)} · pasas a las ${hhmm(f.t)}<br>a ${Math.round(f.d * 1000)} m de la ruta${f.hours ? '<br>' + esc(f.hours) : ''}`).addTo(foodLayer));
-  box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2>
-    <small style="color:var(--mut)">Tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)} (resaltado en amarillo). Sitios a menos de 600 m de la ruta, según OpenStreetMap. Confirma horario antes de ir.</small>
+  box.innerHTML = card(`<div class="note">Tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)} (en amarillo en el mapa). Sitios a menos de 600 m de la ruta según OpenStreetMap; confirma el horario antes de ir.</div>
     ${shown.length ? shown.map(f => `<div class="food"><div class="km">km ${fmtN(f.km, 0)}<small>${hhmm(f.t)}</small></div><div>
       <b>${esc(f.name)}</b><small>${esc(f.tipo)}${f.town ? ' · ' + esc(f.town) : ''} · a ${Math.round(f.d * 1000)} m${f.hours ? ' · ' + esc(f.hours) : ''}${f.phone ? ' · ' + esc(f.phone) : ''}</small><br>
       <a href="https://www.google.com/maps/search/?api=1&query=${f.lat.toFixed(6)},${f.lon.toFixed(6)}" target="_blank" rel="noopener">Ver en Google Maps</a></div></div>`).join('')
-      : '<div class="food"><small>No hay bares ni cafeterías registrados cerca de ese tramo.</small></div>'}</div>`;
+      : '<div class="food"><small>No hay bares ni cafeterías registrados cerca de ese tramo.</small></div>'}`);
 }
 try { const l1 = localStorage.getItem('ver_l1'), l2 = localStorage.getItem('ver_l2'); if (l1) $('lunch1').value = l1; if (l2) $('lunch2').value = l2; } catch (e) {}
 ['lunch1', 'lunch2'].forEach((id, k) => $(id).addEventListener('change', () => { try { localStorage.setItem(k ? 'ver_l2' : 'ver_l1', $(id).value); } catch (e) {} }));
 
-// ---- Salidas de Strava (importadas por Claude desde tu cuenta) ----
+// ---- salidas de Strava (importadas por Claude desde tu cuenta) ----
 const STRAVA = [
  {id:"21080623684",n:"Bicicleta por la mañana",d:"2026-11-01T07:08",km:62.46,up:657,v:24.7,t:9111,p:"seglFfqrCrD`AzCPnAbA\\pDqAxGr@tCjGdQrHvEjBlCb@`[z@zE|FfCtK~AlEpE~Cv@fElDvFjBfB|C|B|F~BlB~EhGx@rDdCjDlAM`C}AlJ_Er@LvChCr@NzJuErARrP~LzAhG|D|Zd@`AbC]|AoCr@cMxAm@|@f@|M|PlBrLz@`@lB}@r@`Al@|BeAzP|B`Qp@~@tIbDjF`Gd@pApDbWbDbGz@n@bEd@l@\\hFzMzDvEdCa@jFl@tEnEl[rm@`b@jZzOlStEfJfi@lPxJjBlFpIfL`IxItKtJzGh@EhA}BdAaAJuDXu@zC{@dBJbJtJrIrGzIdM~FjFpAh@dBAzA_B~BaZ`@aA`Cc@dDnDdB_@pNwP\\kFZk@bAt@b@~B`CbA`Ae@ZmBnBvAdB?b@VPxJ{@tXGbOu@fM{Pbu@qAbDqNrDkD|HI`Ar@bD?x@aGnTgElh@_A`E{IhO{PfJgLfReAjH}B|H]hI_DpMFpOqAdIFf@fdAd_@zDbChC\\`@`AeAhBIzArBbE|@p@bAEnBgBpAg@dFAfL}@r_AnHp\\tFz[nRtBlCf^zn@ri@poAn@|Bj@fFj@p@dBb@hS`e@xg@~h@vJ|I|FzKdIlJfAy@zK{AfDC~KbAhDa@jDyAhCwBxBcDrKg[pBaEtC}DnEyD|EaCbH_B~BYpAT`@W@}@gAoAmCaLb@qDcDmEqLcJgC}@uAJqAYyKiGyHwHsD_GiHoIqUkPiHqH}I_MyIkOe@eDMySu@cXi@yDeFsTcQ_[wGsV{OwOoA_LoJcW}Gy]sMoZeIwWk^_`AwBuJkHaWqGwNkEkHcG_PiVmi@oTo\\yCgHaGqWgCcPoBwIm@uFq@uQyDyS_DcNwG}R{JeUiEcI_@}E@gPgBsJuCcWuDqViAyO{AuGuBBg@kBseAnkH{CwBuEx@c@r@MzDgCtDu@N{JgH{IyKiKeHgGgJ{JkByh@iPmE_JmP_Tsa@yYwZam@mFiFgFq@sBf@k@MiDoEcFsMe@_@qF}@qCoEw@yB}DaXoFcGyIiDy@iAsB{PdAiPa@kBcA_BkB|@y@]gCwM{MsP}@WkAv@s@~LaBtCuBZi@_AwDyZ}AiG}PmMmAUgKxEaAYiC}BcAEmN~GeA@uBaDs@mDsJ{KyEiKsFeBkEoDeD{@mEsE_KuAwGwCq@qE[wZwB_DkHiEeD_JwCiJBqAfA{E]oDuAiAsCQgJ_CgGyFm@{M"},
  {id:"20551531288",n:"Bicicleta por la mañana",d:"2026-10-12T07:18",km:68.38,up:653,v:25.4,t:9676,p:"eaglF|rrCbEb@pAjAXvCkAhFAxApHlTrHvExBxC`@f[t@rExGtCfKtAtDhEvD~@nEzD`FzAfFtK`JvJbAjEzBzCfAErN_Hn@HfEzCjK{Ev@DhQrM|AbGzDbZh@xAvBShAwAl@oBZcKbAw@fARfN`QrBxL`Aj@lB}@lApBRzAeAzObC|Qr@t@fIzCtFbGpEtYjDnGbHbBbFnMbEdF~Ba@jFl@pEhEr[~m@fb@pZdP~SfEpIjj@xPlItAbGdJtKpHfJzKtJrGpD_EHyDVk@bD_A|ALjInI|JzHfIpLlIxGpBBxA_BzBwY`@gAjCc@zCfD`BWlNmP`AaH`Al@b@~BzBfAfA_@`@qBjBxAnCPNvI}@pZC|Mu@fMkQvv@eA~BwNxDeDvHGbAn@~EwFnSgE~g@oA~F{I|NoPzIaLxQqA|HyBtHi@xJqC~KDlPwAxHLZfaA~]lGjDvCf@ZjAeAhBErA~B`Et@d@dAEvDgCdE@nNcAhdAvIjWrEl[jRjB`Cl^bo@li@hoA~ApJh@l@bB`@fS|d@|j@hl@fHlG|EtJrF`HBpB\\t@fAQn@kBpK{AjDKhMdAlDi@tCoAhCuBbCuDdKsZfG_KrE{DvFmCfJgBnC?FiAcAgAqCgLb@iDeCqDgM{JsCcAiDQyLiHoGmGoEcHwG{HwUoP_KwKaHaKaIoN[kCw@}j@{@yGuEgSqQy[oGkV_PaPoAcLqJcW{Gi]eM}YkGwSs`@ydAoKqa@eGkNmFaJwGmQuU_h@wTs\\uCiHoNes@aBqY{G{\\kBmHyFcPiJ}SmE}IYqE?oPeB{IkCoUaEsXoAaP}AkG_BJ]_Aoo@lb@kEr@qD~M`G|V~DpJ_@rLhBhRhAffA|@nQ`@`A|EhFtAjFJ~DvBxCx@zF`AbD|@vQjCvGTnXiF|BkC|Z{AdB_B?oAg@qG}FkI{L{I{G}IkJqBG{CdA]bFoCzDs@JiJ{GmJmLcKaHaGkJ{HkA_k@aQiE{I}PwTca@eYk[um@qFaFyEg@wCXsDuE_FkMaAm@qEo@aDiFe@oAgE{XsFeGmIaDu@{@}BuQdAqOa@}B{@wA{B|@u@a@wBeMeNaQw@]kAn@}@pM{AlCaCZ_@o@yDg[_BmGwPgMkAWqKvE{FeDwNfHqABgBgCaAeEqJcLaFkKwFkBqD_DaDu@cFaFqJmAwGuCs@_E_@q[}BgD_H{DqE_MoBqGlAyHUmCoAsA_DUeJyBmG_GWeKhAo@I_@[v@a@A}BqL"},
@@ -534,7 +543,6 @@ function routeFromStrava(r) {
   const pts = decodePolyline(r.p);
   const cum = [0];
   for (let i = 1; i < pts.length; i++) cum.push(cum[i-1] + dist(pts[i-1], pts[i]));
-  // escala a la distancia real de Strava (la línea simplificada recorta curvas)
   const f = r.km / cum[cum.length-1];
   return {name: r.n, pts, cum: cum.map(c => c * f), gain: r.up, sid: r.id};
 }
@@ -544,42 +552,41 @@ function thumb(p) {
   const la = pts.map(q => q[0]), lo = pts.map(q => q[1]);
   const mnA = Math.min(...la), mxA = Math.max(...la), mnO = Math.min(...lo), mxO = Math.max(...lo);
   const k = Math.cos(rad((mnA + mxA) / 2));
-  const sc = 60 / Math.max((mxO - mnO) * k, mxA - mnA);
-  const ox = (72 - (mxO - mnO) * k * sc) / 2, oy = (72 - (mxA - mnA) * sc) / 2;
+  const sc = 54 / Math.max((mxO - mnO) * k, mxA - mnA);
+  const ox = (66 - (mxO - mnO) * k * sc) / 2, oy = (66 - (mxA - mnA) * sc) / 2;
   const d = pts.map((q, i) => `${i ? 'L' : 'M'}${(ox + (q[1] - mnO) * k * sc).toFixed(1)},${(oy + (mxA - q[0]) * sc).toFixed(1)}`).join('');
-  return `<svg viewBox="0 0 72 72"><path d="${d}" fill="none" stroke="#e08bff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="0 0 66 66"><path d="${d}" fill="none" stroke="#e4002b" stroke-width="2" stroke-linejoin="round"/></svg>`;
 }
 $('rides').innerHTML = STRAVA.map((r, i) => {
   const dt = new Date(r.d);
   return `<button class="ride" data-i="${i}">${thumb(r.p)}<span><b>${esc(r.n)}</b>
-    <small>${dt.getDate()} ${MES[dt.getMonth()]} ${dt.getFullYear()} ${hhmm(dt)} · ${fmtDur(r.t / 3600)}</small>
+    <small>${dt.getDate()} ${MES[dt.getMonth()]} ${dt.getFullYear()} · ${hhmm(dt)} · ${fmtDur(r.t / 3600)}</small>
     <span class="nums"><span>${fmtN(r.km, 0)} km</span><span>${fmtN(r.up)} m↑</span><span>${fmtN(r.v, 1)} km/h</span></span></span></button>`;
 }).join('');
-$('rides').addEventListener('click', e => {
-  const b = e.target.closest('.ride'); if (!b) return;
-  const r = STRAVA[+b.dataset.i];
+function pickStrava(i) {
+  const r = STRAVA[i];
   route = routeFromStrava(r);
   $('speed').value = r.v;
-  document.querySelectorAll('.ride').forEach(x => x.classList.toggle('sel', x === b));
-  try { localStorage.setItem('ver_strava', r.id); localStorage.removeItem('ver_gpx'); } catch (er) {}
-  showRoute(); $('lista').open = false; $('msg').textContent = '';
-  $('map').scrollIntoView({behavior: 'smooth', block: 'start'});
+  document.querySelectorAll('.ride').forEach((x, k) => x.classList.toggle('sel', k === i));
+  showRoute();
+}
+$('rides').addEventListener('click', e => {
+  const b = e.target.closest('.ride'); if (!b) return;
+  pickStrava(+b.dataset.i);
+  try { localStorage.setItem('ver_strava', STRAVA[+b.dataset.i].id); localStorage.removeItem('ver_gpx'); } catch (er) {}
+  $('lista').open = false; $('msg').textContent = '';
+  window.scrollTo({top: 0, behavior: 'smooth'});
 });
 
-// recuperar última ruta
-try {
-  const sid = localStorage.getItem('ver_strava');
-  const r = STRAVA.find(x => x.id === sid);
-  if (r && !localStorage.getItem('ver_gpx')) { route = routeFromStrava(r); showRoute(); $('lista').open = false; }
-} catch (e) {}
+// ---- recuperar última ruta ----
 try {
   const g = localStorage.getItem('ver_gpx');
   if (g) { route = parseGPX(g, localStorage.getItem('ver_gpxname') || 'Ruta'); showRoute(); }
-} catch (e) {}
-if (!route) { route = routeFromStrava(STRAVA[0]); $('speed').value = STRAVA[0].v; showRoute();
-  document.querySelector('.ride').classList.add('sel'); }
-if (!route) $('out').innerHTML = `<div class="empty"><b>Elige una salida de la lista</b><br>
-  o carga cualquier ruta en GPX (en strava.com: ruta o actividad → ⋯ → <i>Exportar GPX</i>).</div>`;
+  else {
+    const k = STRAVA.findIndex(x => x.id === localStorage.getItem('ver_strava'));
+    pickStrava(k >= 0 ? k : 0);
+  }
+} catch (e) { if (!route) pickStrava(0); }
 }
 </script>
 </body>
