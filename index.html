@@ -55,6 +55,14 @@ details.card summary::after{content:" ▾";color:var(--mut)}
 .ride small{color:var(--mut);font-size:13px}
 .ride .nums{display:flex;gap:14px;font-weight:600;font-size:14px;margin-top:3px;font-variant-numeric:tabular-nums;flex-wrap:wrap}
 .empty{padding:40px 16px;text-align:center;color:var(--mut)}
+.two{display:flex;gap:16px}
+.fa{background:none;border:0}
+.food{display:flex;gap:10px;padding:10px 0;border-top:1px solid var(--line);align-items:flex-start}
+.food .km{flex:none;width:62px;font-variant-numeric:tabular-nums;font-weight:600}
+.food .km small{display:block;color:var(--mut);font-weight:400}
+.food b{display:block}
+.food small{color:var(--mut)}
+.food a{color:#ff8a5c;font-size:14px}
 .empty b{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -69,6 +77,11 @@ details.card summary::after{content:" ▾";color:var(--mut)}
     <label>Salida<input type="datetime-local" id="start"></label></div>
   <div class="row"><span class="ico">⏱</span>
     <label>Velocidad media (km/h)<input type="number" id="speed" value="24.7" step="0.1" min="5" max="60" inputmode="decimal"></label></div>
+  <div class="row"><span class="ico">🍴</span>
+    <div class="two" style="flex:1">
+      <label>Almuerzo desde<input type="time" id="lunch1" value="09:00"></label>
+      <label>hasta<input type="time" id="lunch2" value="10:00"></label>
+    </div></div>
 
   <div class="btns">
     <label class="file">Cargar GPX<input type="file" id="gpx" accept=".gpx,application/gpx+xml,application/xml,text/xml"></label>
@@ -91,6 +104,7 @@ details.card summary::after{content:" ▾";color:var(--mut)}
   </div>
 
   <div id="out"></div>
+  <div id="food"></div>
 </main>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
@@ -164,6 +178,7 @@ function parseGPX(text, fname) {
 function showRoute() {
   if (lineLayer) map.removeLayer(lineLayer);
   arrowLayer.clearLayers();
+  if (typeof foodLayer !== 'undefined') { foodLayer.clearLayers(); $('food').innerHTML = ''; }
   lineLayer = L.polyline(route.pts.map(p => [p[0], p[1]]), {color: '#ff5a1f', weight: 4}).addTo(map);
   map.fitBounds(lineLayer.getBounds(), {padding: [20, 20]});
   $('title').textContent = route.name;
@@ -269,6 +284,7 @@ $('go').addEventListener('click', async () => {
     });
     lastRes = pts;
     draw(pts, start, end);
+    findAlmuerzo(start, v);
     $('msg').textContent = `Previsión de ${hhmm(start)} a ${hhmm(end)} · Open-Meteo`;
   } catch (er) {
     $('msg').textContent = 'No se pudo obtener el pronóstico: ' + er.message;
@@ -356,6 +372,76 @@ function draw(pts, start, end) {
   };
   const ro = new ResizeObserver(render); ro.observe(svg);
 }
+
+// ---- Sitios para almorzar (OpenStreetMap / Overpass) ----
+const foodLayer = L.layerGroup().addTo(map);
+const TIPO = {cafe: 'Cafetería', bar: 'Bar', restaurant: 'Restaurante', fast_food: 'Comida rápida', pub: 'Bar'};
+const foodIcon = L.divIcon({className: 'fa', iconSize: [30, 30], iconAnchor: [15, 15],
+  html: `<svg width="30" height="30" viewBox="0 0 30 30"><circle cx="15" cy="15" r="13" fill="#fff" stroke="#d84a1b" stroke-width="2.5"/>
+  <path d="M10 8v6a2 2 0 0 0 4 0V8M12 8v14M19 8c-2 1-2 6 0 7v7" fill="none" stroke="#d84a1b" stroke-width="1.8" stroke-linecap="round"/></svg>`});
+let foodSeq = 0;
+async function findAlmuerzo(start, v) {
+  const seq = ++foodSeq;
+  foodLayer.clearLayers();
+  const box = $('food');
+  const [h1, m1] = ($('lunch1').value || '09:00').split(':').map(Number);
+  const [h2, m2] = ($('lunch2').value || '10:00').split(':').map(Number);
+  const w1 = new Date(start); w1.setHours(h1, m1, 0, 0);
+  const w2 = new Date(start); w2.setHours(h2, m2, 0, 0);
+  const at = km => new Date(start.getTime() + km / v * 3600e3);
+  // puntos de la ruta por los que se pasa dentro del horario
+  const seg = [];
+  route.pts.forEach((p, i) => { const t = at(route.cum[i]); if (t >= w1 && t <= w2) seg.push({lat: p[0], lon: p[1], km: route.cum[i], t}); });
+  const lbl = `${$('lunch1').value}–${$('lunch2').value}`;
+  if (!seg.length) {
+    const total = route.cum[route.cum.length-1];
+    box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2><small style="color:var(--mut)">
+      Con esta salida no pasas por la ruta en ese horario (sales a ${hhmm(start)} y llegas a ${hhmm(at(total))}).</small></div>`;
+    return;
+  }
+  box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2><small style="color:var(--mut)">Buscando bares y cafeterías cerca del tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)}…</small></div>`;
+  // tramo resaltado
+  L.polyline(seg.map(s => [s.lat, s.lon]), {color: '#ffd23f', weight: 7, opacity: .55}).addTo(foodLayer);
+  const pad = 0.008;
+  const S = Math.min(...seg.map(s => s.lat)) - pad, N = Math.max(...seg.map(s => s.lat)) + pad;
+  const W = Math.min(...seg.map(s => s.lon)) - pad, E = Math.max(...seg.map(s => s.lon)) + pad;
+  const q = `[out:json][timeout:25];(nwr["amenity"~"^(cafe|bar|restaurant|fast_food|pub)$"](${S},${W},${N},${E}););out center 300;`;
+  let els = [];
+  try {
+    const r = await fetch('https://overpass-api.de/api/interpreter', {method: 'POST', body: 'data=' + encodeURIComponent(q),
+      headers: {'Content-Type': 'application/x-www-form-urlencoded'}});
+    if (!r.ok) throw new Error('OpenStreetMap respondió ' + r.status);
+    els = (await r.json()).elements || [];
+  } catch (er) {
+    if (seq === foodSeq) box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2><small style="color:var(--mut)">No se pudieron buscar sitios: ${esc(er.message)}</small></div>`;
+    return;
+  }
+  if (seq !== foodSeq) return;
+  const list = [];
+  for (const e of els) {
+    const lat = e.lat ?? e.center?.lat, lon = e.lon ?? e.center?.lon;
+    if (lat == null) continue;
+    let best = null, bd = 1e9;
+    for (const s of seg) { const d = dist([lat, lon], [s.lat, s.lon]); if (d < bd) { bd = d; best = s; } }
+    if (bd > 0.6) continue;
+    const tg = e.tags || {};
+    list.push({lat, lon, d: bd, km: best.km, t: best.t, name: tg.name || TIPO[tg.amenity] || 'Sin nombre', tipo: TIPO[tg.amenity] || '',
+      named: !!tg.name, hours: tg.opening_hours || '', town: tg['addr:city'] || tg['addr:place'] || '', phone: tg.phone || tg['contact:phone'] || ''});
+  }
+  // primero los que tienen nombre, ordenados por km
+  list.sort((a, b) => (b.named - a.named) || (a.km - b.km));
+  const shown = list.slice(0, 25).sort((a, b) => a.km - b.km);
+  shown.forEach(f => L.marker([f.lat, f.lon], {icon: foodIcon}).bindPopup(
+    `<b>${esc(f.name)}</b><br>${esc(f.tipo)} · km ${fmtN(f.km, 1)} · pasas a las ${hhmm(f.t)}<br>a ${Math.round(f.d * 1000)} m de la ruta${f.hours ? '<br>' + esc(f.hours) : ''}`).addTo(foodLayer));
+  box.innerHTML = `<div class="card"><h2>Para almorzar (${esc(lbl)})</h2>
+    <small style="color:var(--mut)">Tramo km ${fmtN(seg[0].km, 0)}–${fmtN(seg[seg.length-1].km, 0)} (resaltado en amarillo). Sitios a menos de 600 m de la ruta, según OpenStreetMap. Confirma horario antes de ir.</small>
+    ${shown.length ? shown.map(f => `<div class="food"><div class="km">km ${fmtN(f.km, 0)}<small>${hhmm(f.t)}</small></div><div>
+      <b>${esc(f.name)}</b><small>${esc(f.tipo)}${f.town ? ' · ' + esc(f.town) : ''} · a ${Math.round(f.d * 1000)} m${f.hours ? ' · ' + esc(f.hours) : ''}${f.phone ? ' · ' + esc(f.phone) : ''}</small><br>
+      <a href="https://www.google.com/maps/search/?api=1&query=${f.lat.toFixed(6)},${f.lon.toFixed(6)}" target="_blank" rel="noopener">Ver en Google Maps</a></div></div>`).join('')
+      : '<div class="food"><small>No hay bares ni cafeterías registrados cerca de ese tramo.</small></div>'}</div>`;
+}
+try { const l1 = localStorage.getItem('ver_l1'), l2 = localStorage.getItem('ver_l2'); if (l1) $('lunch1').value = l1; if (l2) $('lunch2').value = l2; } catch (e) {}
+['lunch1', 'lunch2'].forEach((id, k) => $(id).addEventListener('change', () => { try { localStorage.setItem(k ? 'ver_l2' : 'ver_l1', $(id).value); } catch (e) {} }));
 
 // ---- Salidas de Strava (importadas por Claude desde tu cuenta) ----
 const STRAVA = [
