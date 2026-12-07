@@ -4,10 +4,12 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="apple-mobile-web-app-capable" content="yes">
-<meta name="theme-color" content="#d84a1b">
+<meta name="theme-color" content="#e3366c">
 <meta name="description" content="Pronóstico de viento a lo largo de una ruta en bici según la hora de paso.">
 <title>Viento en ruta</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Anton&family=Rajdhani:wght@500;600;700&display=swap">
 <style>
 :root{--or:#d84a1b;--bg:#111;--card:#1b1b1b;--ink:#f2f2f2;--mut:#9a9a9a;--line:#333;--tail:#2fbf5b;--cross:#e7b416;--head:#e5484d}
 *{box-sizing:border-box;min-width:0}
@@ -65,6 +67,51 @@ details.card summary::after{content:" ▾";color:var(--mut)}
 .food a{color:#ff8a5c;font-size:14px}
 .empty b{color:var(--ink)}
 @media (prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+/* ===== Estética videojuego de acción ===== */
+:root{--or:#f5b400;--bg:#07070c;--card:rgba(14,13,22,.92);--ink:#fff;--mut:#a9a6b8;--line:#2a2838;--cash:#7dd957;--neon:#c04dff}
+body{background:radial-gradient(120% 60% at 50% 0,#1b0f2a 0,#07070c 60%) fixed;font-family:Rajdhani,system-ui,sans-serif;font-weight:600}
+header{background:linear-gradient(170deg,#ffb13b 0%,#ff6a3d 28%,#e3366c 58%,#5b2a86 100%);padding-bottom:18px;position:relative;overflow:hidden;border-bottom:4px solid #000}
+header::after{content:"";position:absolute;inset:auto 0 0 0;height:38%;background:repeating-linear-gradient(0deg,rgba(0,0,0,.18) 0 2px,transparent 2px 6px);pointer-events:none}
+header h1{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:clamp(34px,9vw,56px);line-height:1;text-transform:uppercase;letter-spacing:1px;color:#fff;-webkit-text-stroke:2px #000;paint-order:stroke fill;text-shadow:4px 4px 0 #000;transform:rotate(-2deg);margin:6px 0 8px;position:relative;z-index:1}
+#stats{font-family:Rajdhani,sans-serif;font-weight:700;font-size:19px;color:var(--cash);text-shadow:2px 2px 0 #000,-1px -1px 0 #000;position:relative;z-index:1;letter-spacing:.5px}
+.row{border-bottom:2px solid var(--line)}
+.row label{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:1px;font-size:13px;color:#f5b400}
+.row input{font-family:Rajdhani,sans-serif;font-weight:700;font-size:24px;color:#fff;color-scheme:dark}
+.row input:focus{border-bottom-color:#f5b400}
+.ico{filter:grayscale(1) brightness(1.6)}
+button,.file{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:1.5px;font-size:18px;background:#f5b400;color:#000;border:3px solid #000;border-radius:4px;box-shadow:4px 4px 0 #000;transform:skew(-8deg)}
+.file{background:#fff;color:#000}
+button:active,.file:active{transform:skew(-8deg) translate(3px,3px);box-shadow:1px 1px 0 #000}
+#map{border:3px solid #000;border-radius:16px;box-shadow:0 0 0 2px #c04dff55,0 10px 30px #000;background:#0e0e16}
+.leaflet-container{background:#0e0e16;font-family:Rajdhani,sans-serif}
+.leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111018;color:#fff;border:2px solid #f5b400}
+.leaflet-popup-content b{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.5px;color:#f5b400}
+.legend{font-family:Rajdhani,sans-serif;font-weight:700;color:#cfcbe0}
+.card{background:var(--card);border:2px solid #000;box-shadow:0 0 0 1px #ffffff14,6px 6px 0 #000;border-radius:10px}
+.card h2,details.card summary{font-family:Anton,Impact,sans-serif;font-weight:400;font-size:22px;text-transform:uppercase;letter-spacing:1px;color:#fff;text-shadow:2px 2px 0 #000}
+.sum div{background:#0a0a10;border:1px solid #2d2a3d;border-radius:6px}
+.sum b{font-family:Rajdhani,sans-serif;font-weight:700;font-size:30px;color:var(--cash);text-shadow:2px 2px 0 #000}
+.sum span{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.8px;font-size:12px;color:#a9a6b8}
+table{font-family:Rajdhani,sans-serif;font-weight:600;font-size:15px}
+th{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.8px;color:#f5b400}
+.ride{transform:none;box-shadow:none;border:0;border-top:2px solid var(--line);font-family:Rajdhani,sans-serif;text-transform:none;letter-spacing:0;font-size:16px;background:none;color:#fff;border-radius:0}
+.ride:active{transform:none;box-shadow:none}
+.ride.sel{background:linear-gradient(90deg,#5b2a8655,transparent)}
+.ride svg{background:#0e0e16;border:2px solid #000;box-shadow:0 0 0 1px #c04dff66}
+.ride b{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.5px;font-size:17px}
+.ride .nums{color:var(--cash);font-size:16px}
+.food .km{color:var(--cash);font-size:17px}
+.food b{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;letter-spacing:.5px}
+.food a{color:#f5b400;font-weight:700}
+.wanted{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:12px}
+.wanted span{font-family:Anton,Impact,sans-serif;text-transform:uppercase;letter-spacing:1px;color:#a9a6b8;font-size:14px}
+.stars{display:flex;gap:4px}
+.stars svg{width:30px;height:30px}
+#banner{position:fixed;inset:0;display:grid;place-items:center;pointer-events:none;z-index:2000;opacity:0}
+#banner div{font-family:Anton,Impact,sans-serif;font-size:clamp(44px,13vw,96px);text-transform:uppercase;color:#f5b400;-webkit-text-stroke:3px #000;paint-order:stroke fill;text-shadow:5px 5px 0 #000;transform:rotate(-3deg);text-align:center;line-height:1}
+#banner small{display:block;font-family:Rajdhani,sans-serif;font-weight:700;font-size:22px;color:#fff;-webkit-text-stroke:0;text-shadow:2px 2px 0 #000;margin-top:8px}
+#banner.show{animation:ban 2.6s ease forwards}
+@keyframes ban{0%{opacity:0;transform:scale(1.4)}12%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
 </style>
 </head>
 <body>
@@ -72,6 +119,7 @@ details.card summary::after{content:" ▾";color:var(--mut)}
   <h1 id="title">Viento en ruta</h1>
   <div id="stats">Carga un GPX de Strava</div>
 </header>
+<div id="banner"><div>¡Ruta lista!<small id="bannerSub"></small></div></div>
 <main>
   <div class="row"><span class="ico">🕑</span>
     <label>Salida<input type="datetime-local" id="start"></label></div>
@@ -147,8 +195,8 @@ let lastRes = null;
 // mapa
 const map = L.map('map', {zoomControl: false}).setView([40.4, -3.7], 6);
 L.control.zoom({position: 'topright'}).addTo(map);
-L.tileLayer('https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png', {
-  maxZoom: 17, attribution: '© OpenStreetMap, © OpenTopoMap'
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+  maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap, © CARTO'
 }).addTo(map);
 let lineLayer = null, arrowLayer = L.layerGroup().addTo(map);
 
@@ -179,8 +227,9 @@ function showRoute() {
   if (lineLayer) map.removeLayer(lineLayer);
   arrowLayer.clearLayers();
   if (typeof foodLayer !== 'undefined') { foodLayer.clearLayers(); $('food').innerHTML = ''; }
-  lineLayer = L.polyline(route.pts.map(p => [p[0], p[1]]), {color: '#ff5a1f', weight: 4}).addTo(map);
-  map.fitBounds(lineLayer.getBounds(), {padding: [20, 20]});
+  const ll = route.pts.map(p => [p[0], p[1]]);
+  lineLayer = L.layerGroup([L.polyline(ll, {color: '#c04dff', weight: 12, opacity: .3}), L.polyline(ll, {color: '#e08bff', weight: 4})]).addTo(map);
+  map.fitBounds(L.latLngBounds(ll), {padding: [20, 20]});
   $('title').textContent = route.name;
   updateStats();
   $('go').disabled = false;
@@ -285,6 +334,8 @@ $('go').addEventListener('click', async () => {
     lastRes = pts;
     draw(pts, start, end);
     findAlmuerzo(start, v);
+    const bn = $('banner'); $('bannerSub').textContent = `Salida ${hhmm(start)} · llegada ${hhmm(end)}`;
+    bn.classList.remove('show'); void bn.offsetWidth; bn.classList.add('show');
     $('msg').textContent = `Previsión de ${hhmm(start)} a ${hhmm(end)} · Open-Meteo`;
   } catch (er) {
     $('msg').textContent = 'No se pudo obtener el pronóstico: ' + er.message;
@@ -320,8 +371,10 @@ function draw(pts, start, end) {
   const temps = pts.map(p => p.w.temp).filter(t => t != null);
   const rain = Math.max(...pts.map(p => p.w.rain || 0));
 
+  const lvl = maxG < 15 ? 0 : maxG < 25 ? 1 : maxG < 35 ? 2 : maxG < 45 ? 3 : maxG < 55 ? 4 : 5;
+  const star = on => `<svg viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.6 7L12 17.3 5.8 20.9l1.6-7L2 9.2l7.1-.6z" fill="${on ? '#fff' : 'none'}" stroke="${on ? '#000' : '#666'}" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
   $('out').innerHTML = `
-  <div class="card"><h2>Resumen</h2><div class="sum">
+  <div class="card"><div class="wanted"><h2 style="margin:0">Resumen</h2><span>Nivel de viento</span><div class="stars">${[1,2,3,4,5].map(i => star(i <= lvl)).join('')}</div></div><div class="sum">
     <div><b style="color:var(--head)">${pct(p => p.comp < -0.35)} %</b><span>en contra</span></div>
     <div><b style="color:var(--cross)">${pct(p => Math.abs(p.comp) <= 0.35)} %</b><span>lateral</span></div>
     <div><b style="color:var(--tail)">${pct(p => p.comp > 0.35)} %</b><span>a favor</span></div>
@@ -356,7 +409,7 @@ function draw(pts, start, end) {
       let d = `M${x(0)},${H - padB}`;
       for (let i = 0; i < route.pts.length; i += stepI) if (route.pts[i][2] != null) d += `L${x(route.cum[i]).toFixed(1)},${y(route.pts[i][2]).toFixed(1)}`;
       d += `L${x(total)},${H - padB}Z`;
-      body += `<path d="${d}" fill="#d84a1b55" stroke="#ff5a1f" stroke-width="1.5"/>`;
+      body += `<path d="${d}" fill="#c04dff44" stroke="#e08bff" stroke-width="1.5"/>`;
       body += `<text x="2" y="${top + 10}" fill="#9a9a9a" font-size="11">${Math.round(mx)} m</text><text x="2" y="${H - padB}" fill="#9a9a9a" font-size="11">${Math.round(mn)} m</text>`;
     }
     pts.forEach((p, k) => {
@@ -484,7 +537,7 @@ function thumb(p) {
   const sc = 60 / Math.max((mxO - mnO) * k, mxA - mnA);
   const ox = (72 - (mxO - mnO) * k * sc) / 2, oy = (72 - (mxA - mnA) * sc) / 2;
   const d = pts.map((q, i) => `${i ? 'L' : 'M'}${(ox + (q[1] - mnO) * k * sc).toFixed(1)},${(oy + (mxA - q[0]) * sc).toFixed(1)}`).join('');
-  return `<svg viewBox="0 0 72 72"><path d="${d}" fill="none" stroke="#ff5a1f" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
+  return `<svg viewBox="0 0 72 72"><path d="${d}" fill="none" stroke="#e08bff" stroke-width="1.6" stroke-linejoin="round"/></svg>`;
 }
 $('rides').innerHTML = STRAVA.map((r, i) => {
   const dt = new Date(r.d);
