@@ -84,6 +84,7 @@ button,.file{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:
 button:active,.file:active{transform:skew(-8deg) translate(3px,3px);box-shadow:1px 1px 0 #000}
 #map{border:3px solid #000;border-radius:16px;box-shadow:0 0 0 2px #c04dff55,0 10px 30px #000;background:#0e0e16}
 .leaflet-container{background:#0e0e16;font-family:Rajdhani,sans-serif}
+.leaflet-tile-pane{filter:brightness(1.9) contrast(1.15) saturate(1.3) hue-rotate(-10deg)}
 .leaflet-popup-content-wrapper,.leaflet-popup-tip{background:#111018;color:#fff;border:2px solid #f5b400}
 .leaflet-popup-content b{font-family:Anton,Impact,sans-serif;font-weight:400;letter-spacing:.5px;color:#f5b400}
 .legend{font-family:Rajdhani,sans-serif;font-weight:700;color:#cfcbe0}
@@ -137,11 +138,6 @@ th{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;
   </div>
   <div id="msg"></div>
 
-  <details class="card" id="lista" open>
-    <summary>Mis salidas de Strava</summary>
-    <div id="rides"></div>
-  </details>
-  <div style="height:14px"></div>
 
   <div id="map"></div>
   <div class="legend">
@@ -150,6 +146,12 @@ th{font-family:Anton,Impact,sans-serif;font-weight:400;text-transform:uppercase;
     <span><i style="background:var(--head)"></i>En contra</span>
     <span>La flecha indica hacia dónde sopla</span>
   </div>
+
+  <details class="card" id="lista">
+    <summary>Mis salidas de Strava</summary>
+    <div id="rides"></div>
+  </details>
+  <div style="height:14px"></div>
 
   <div id="out"></div>
   <div id="food"></div>
@@ -193,7 +195,7 @@ let lastRes = null;
 })();
 
 // mapa
-const map = L.map('map', {zoomControl: false}).setView([40.4, -3.7], 6);
+const map = L.map('map', {zoomControl: false}).setView([38.80, -0.85], 10);
 L.control.zoom({position: 'topright'}).addTo(map);
 L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
   maxZoom: 19, subdomains: 'abcd', attribution: '© OpenStreetMap, © CARTO'
@@ -566,6 +568,8 @@ try {
   const g = localStorage.getItem('ver_gpx');
   if (g) { route = parseGPX(g, localStorage.getItem('ver_gpxname') || 'Ruta'); showRoute(); }
 } catch (e) {}
+if (!route) { route = routeFromStrava(STRAVA[0]); $('speed').value = STRAVA[0].v; showRoute();
+  document.querySelector('.ride').classList.add('sel'); }
 if (!route) $('out').innerHTML = `<div class="empty"><b>Elige una salida de la lista</b><br>
   o carga cualquier ruta en GPX (en strava.com: ruta o actividad → ⋯ → <i>Exportar GPX</i>).</div>`;
 }
